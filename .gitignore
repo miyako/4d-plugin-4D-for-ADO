@@ -1,0 +1,26 @@
+/target/
+**/build/
+**/cmake-build/
+plugin/DBGateway-test/Plugins/
+plugin/DBGateway-test/Data/
+plugin/DBGateway-test/Project/DerivedData/
+plugin/DBGateway-test/userPreferences.*
+plugin/DBGateway-test/Logs/
+**/xcuserdata/
+*.vcxproj.user
+.DS_Store
+# BEGIN 4D PLUGIN PIPELINE (managed)
+/plugin/build/
+/plugin/DBGateway-test/Plugins/
+/.local-tools/
+/.package-inputs/
+/.package-validation/
+/.release-package/
+/.signed-distribution/
+/.signed-extracted/
+/.publish-extracted/
+/.draft-upload-check/
+/.draft-extracted/
+/.release-notes
+__pycache__/
+# END 4D PLUGIN PIPELINE (managed)

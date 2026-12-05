@@ -1,0 +1,33 @@
+{
+    "name": "DBGateway",
+    "id": 15734,
+    "commands": [
+        { "theme": "DBGateway Connection", "syntax": "DBGateway_Connect(&T;&T):L", "threadSafe": false },
+        { "theme": "DBGateway Connection", "syntax": "DBGateway_Close(&L)", "threadSafe": false },
+        { "theme": "DBGateway Connection", "syntax": "DBGateway_ErrorCode(&L):L", "threadSafe": false },
+        { "theme": "DBGateway Connection", "syntax": "DBGateway_ErrorString(&L):T", "threadSafe": false },
+        { "theme": "DBGateway Query", "syntax": "DBGateway_Select(&L;&T):L", "threadSafe": false },
+        { "theme": "DBGateway Query", "syntax": "DBGateway_Execute(&L;&T)", "threadSafe": false },
+        { "theme": "DBGateway Query", "syntax": "DBGateway_FieldCount(&L):L", "threadSafe": false },
+        { "theme": "DBGateway Query", "syntax": "DBGateway_FieldName(&L;&L;&T)", "threadSafe": false },
+        { "theme": "DBGateway Query", "syntax": "DBGateway_NextRow(&L):L", "threadSafe": false },
+        { "theme": "DBGateway Query", "syntax": "DBGateway_CloseSelect(&L)", "threadSafe": false },
+        { "theme": "DBGateway Fields", "syntax": "DBGateway_GetStringField(&L;&L;&T)", "threadSafe": false },
+        { "theme": "DBGateway Fields", "syntax": "DBGateway_GetTextField(&L;&L;&T)", "threadSafe": false },
+        { "theme": "DBGateway Fields", "syntax": "DBGateway_GetIntegerField(&L;&L;&I)", "threadSafe": false },
+        { "theme": "DBGateway Fields", "syntax": "DBGateway_GetRealField(&L;&L;&8)", "threadSafe": false },
+        { "theme": "DBGateway Fields", "syntax": "DBGateway_GetLongIntField(&L;&L;&L)", "threadSafe": false },
+        { "theme": "DBGateway Fields", "syntax": "DBGateway_GetPictureField(&L;&L;&P)", "threadSafe": false },
+        { "theme": "DBGateway Fields", "syntax": "DBGateway_GetBlobField(&L;&L;&O)", "threadSafe": false },
+        { "theme": "DBGateway Fields", "syntax": "DBGateway_GetDateField(&L;&L;&D)", "threadSafe": false },
+        { "theme": "DBGateway Fields", "syntax": "DBGateway_GetTimeField(&L;&L;&H)", "threadSafe": false },
+        { "theme": "DBGateway Parameters", "syntax": "DBGateway_AddStringParameter(&L;&L;&T)", "threadSafe": false },
+        { "theme": "DBGateway Parameters", "syntax": "DBGateway_AddTextParameter(&L;&L;&T)", "threadSafe": false },
+        { "theme": "DBGateway Parameters", "syntax": "DBGateway_AddIntegerParameter(&L;&L;&I)", "threadSafe": false },
+        { "theme": "DBGateway Parameters", "syntax": "DBGateway_AddLongIntParameter(&L;&L;&L)", "threadSafe": false },
+        { "theme": "DBGateway Parameters", "syntax": "DBGateway_AddRealParameter(&L;&L;&8)", "threadSafe": false },
+        { "theme": "DBGateway Parameters", "syntax": "DBGateway_AddDateParameter(&L;&L;&D)", "threadSafe": false },
+        { "theme": "DBGateway Parameters", "syntax": "DBGateway_AddPictureParameter(&L;&L;&P)", "threadSafe": false },
+        { "theme": "DBGateway Parameters", "syntax": "DBGateway_AddBlobParameter(&L;&L;&O)", "threadSafe": false }
+    ]
+}

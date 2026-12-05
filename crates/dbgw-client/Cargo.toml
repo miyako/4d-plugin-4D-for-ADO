@@ -1,0 +1,18 @@
+[package]
+name = "dbgw-client"
+description = "Client side of the DBGateway protocol with the C ABI used by the 4D plugin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "dbgw_client"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+dbgw-protocol = { path = "../dbgw-protocol" }
+serde_json.workspace = true
+rustls.workspace = true
+rustls-native-certs.workspace = true
+getrandom.workspace = true

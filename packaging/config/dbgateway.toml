@@ -1,0 +1,51 @@
+# DBGateway configuration. Every key is optional; the values shown are the
+# defaults unless marked "example". Validate with:
+#   dbgateway check-config --config dbgateway.toml
+
+[server]
+# Loopback only by default. A non-loopback address requires [tls] and
+# auth.mode = "token"; the gateway refuses to start otherwise.
+listen = ["127.0.0.1:19790"]
+max_clients = 64
+max_connections_per_session = 16
+max_cursors_per_connection = 32
+idle_timeout_secs = 1800
+handshake_timeout_secs = 10
+shutdown_grace_secs = 10
+
+[tls]
+# example: enable TLS for remote clients
+# cert = "/etc/dbgateway/server.crt"     # PEM chain
+# key = "/etc/dbgateway/server.key"      # PEM private key
+# client_ca = "/etc/dbgateway/clients.pem"  # require client certificates (mutual TLS)
+# min_version = "1.2"
+
+[auth]
+mode = "none"            # "none" (loopback only) or "token"
+# token_sha256 = ["<64 hex characters from: dbgateway hash-token>"]
+failure_delay_ms = 500
+
+[limits]
+max_json_bytes = 16777216
+max_blob_bytes = 268435456
+max_cell_bytes = 268435456
+max_fetch_bytes = 8388608
+max_fetch_rows = 1000
+max_buffered_bytes = 268435456
+default_inline_max = 1048576
+query_timeout_secs = 0   # 0 = driver default; clients can set DBGW_CommandTimeout
+login_timeout_secs = 30
+
+[odbc]
+enabled = true
+# driver_manager = "/opt/homebrew/lib/libodbc.2.dylib"   # example
+
+[pool]
+enabled = false
+max_idle_per_key = 4
+idle_secs = 300
+
+[log]
+level = "info"           # error, warn, info, debug
+# file = "/var/log/dbgateway.log"   # default: standard error
+log_sql = false          # SQL text only; parameter values are never logged

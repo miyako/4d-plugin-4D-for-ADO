@@ -1,0 +1,26 @@
+# Troubleshooting
+
+Start on the gateway machine with `dbgateway info`, `dbgateway drivers` and
+`dbgateway test-connection - ` (connection string on standard input). If the
+connection works there but not from 4D, the problem is between 4D and the
+gateway; otherwise it is between the gateway and the database.
+
+| Symptom | Error | Check |
+|---|---|---|
+| `Connect` returns 0 at once | 1003 | Is the gateway running? Right host and port? Firewall? `dbgateway info` shows the listeners. |
+| Remote connect fails | 1007 | Certificate not trusted (use `DBGW_GatewayCA` for a private CA), name mismatch (`DBGW_GatewayServerName`), or the client was told `tcp://` for a remote host. |
+| | 1008 | Token missing or wrong. Compare `dbgateway hash-token` of the client's token with `auth.token_sha256`. |
+| | 1026 | `server.max_clients` reached. |
+| Connect fails with database message | 1020 | Driver name, server, credentials. Reproduce with `dbgateway test-connection`. |
+| "backend unavailable" | 1025 | `Provider=` in the string selects ADO, which is not implemented yet; use ODBC (`DBGW_Backend=odbc`). On macOS: no ODBC driver manager found; install unixODBC or set `odbc.driver_manager`. |
+| Unknown option | 1009 | A misspelled `DBGW_` attribute. |
+| Accented or Asian characters become `?` or garbage | — | The ODBC driver is ANSI-only or set to a non-Unicode mode. Use the driver's Unicode variant (e.g. "PostgreSQL Unicode", MySQL "Unicode Driver"). See the compatibility matrix. |
+| Driver fails to load on macOS | 1020 / 1019 | Architecture mismatch (arm64 gateway, x86-64 driver) or driver built for the other driver manager (iODBC vs unixODBC). |
+| Commands fail with 1004 after a while | 1004 | Gateway restarted or `server.idle_timeout_secs` closed the idle session. Reconnect. |
+| Long query fails | 1006 | `DBGW_CommandTimeout` or `limits.query_timeout_secs`; `DBGW_NetworkTimeout` must be longer than the query. |
+| Large values fail | 1017 | `limits.max_blob_bytes`, `max_cell_bytes`, `max_buffered_bytes`. |
+| `%1` not replaced | 1015 / 1016 | Parameters are cleared after each successful statement; add them again. `%01` and `%0` are invalid. |
+| Getter returns nothing | 1010 | Call `DBGateway_NextRow` before the first getter. |
+
+Gateway log lines are JSON with `session`, `conn` and `code` fields; raise
+`log.level` to `debug` to see each request.

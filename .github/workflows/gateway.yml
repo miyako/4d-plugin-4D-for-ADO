@@ -1,0 +1,227 @@
+name: Gateway and protocol
+
+# Consumer-owned workflow (declared in .github/plugin-pipeline.json). The
+# generated "Build and Test" workflow builds the plugin and runs tool4d; this
+# one tests the Rust gateway, client and protocol against real ODBC drivers,
+# runs the plugin C++ layer against the mock 4D runtime, builds the gateway on
+# macOS and Windows, and checks that the managed pipeline still matches the
+# pinned template.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Managed pipeline matches the pinned template
+        run: |
+          python3 4d-plugin-template/scripts/generate_plugin_pipeline.py \
+            --config .github/plugin-pipeline.json --output "$PWD" --check
+      - name: Third-party notices are current
+        run: python3 scripts/third_party_notices.py --check
+
+  linux-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: dbgw_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DBGW_TEST_PG: "Driver={PostgreSQL Unicode};Server=127.0.0.1;Port=5432;Database=dbgw_test;Uid=postgres"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install ODBC driver manager and drivers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends unixodbc unixodbc-dev odbc-postgresql libsqliteodbc
+          odbcinst -q -d
+      - name: Protocol test vectors are reproducible
+        run: |
+          python3 protocol/test-vectors/generate.py
+          git diff --exit-code -- protocol/test-vectors
+      - name: Rust tests
+        run: cargo test --workspace --locked
+      - name: Plugin layer against the mock 4D runtime
+        run: tests/plugin-harness/run.sh
+
+  gateway-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+          - os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (macOS universal)
+        if: runner.os == 'macOS'
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '11.0'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --locked -p dbgateway --target aarch64-apple-darwin
+          cargo build --release --locked -p dbgateway --target x86_64-apple-darwin
+          mkdir -p dist
+          lipo -create -output dist/dbgateway \
+            target/aarch64-apple-darwin/release/dbgateway target/x86_64-apple-darwin/release/dbgateway
+          lipo -info dist/dbgateway
+          dist/dbgateway version
+          dist/dbgateway info
+      - name: Build (Windows x64)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release --locked -p dbgateway --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/dbgateway.exe dist/
+          dist/dbgateway.exe version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dist/dbgateway.exe info
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Windows unit tests
+        if: runner.os == 'Windows'
+        run: cargo test --locked -p dbgw-protocol -p dbgw-client --lib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dbgateway-${{ runner.os }}-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # End to end inside 4D: build the plugin and the gateway, start PostgreSQL
+  # and the gateway, and run the tool4d test project with test_integration
+  # enabled (Resources/integration.json). Uses the psqlODBC Unicode driver.
+  tool4d-end-to-end:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+          - os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: PostgreSQL, ODBC and gateway (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          brew install postgresql@16 unixodbc psqlodbc
+          pg="$(brew --prefix postgresql@16)/bin"
+          data="$RUNNER_TEMP/pgdata"
+          "$pg/initdb" -D "$data" -U postgres --auth=trust -E UTF8 --locale=C
+          "$pg/pg_ctl" -D "$data" -l "$RUNNER_TEMP/pg.log" -o "-p 5432 -c listen_addresses=127.0.0.1" -w start
+          "$pg/createdb" -h 127.0.0.1 -U postgres dbgw_test
+          driver="$(brew --prefix psqlodbc)/lib/psqlodbcw.so"
+          test -f "$driver"
+          echo "DBGW_E2E_CONNSTR=Driver={$driver};Server=127.0.0.1;Port=5432;Database=dbgw_test;Uid=postgres" >> "$GITHUB_ENV"
+          cargo build --release --locked -p dbgateway
+          cat > "$RUNNER_TEMP/gw.toml" <<'CFG'
+          [server]
+          listen = ["127.0.0.1:19790"]
+          [log]
+          level = "debug"
+          CFG
+          nohup target/release/dbgateway serve --config "$RUNNER_TEMP/gw.toml" > "$RUNNER_TEMP/gateway.log" 2>&1 &
+          sleep 2
+          target/release/dbgateway info --config "$RUNNER_TEMP/gw.toml"
+      - name: PostgreSQL, ODBC and gateway (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # The runner image ships PostgreSQL as a disabled service (user postgres, password root).
+          $svc = Get-Service -Name 'postgresql*' | Select-Object -First 1
+          Set-Service -InputObject $svc -StartupType Manual
+          Start-Service -InputObject $svc
+          $env:PGPASSWORD = 'root'
+          & "$env:PGBIN\createdb.exe" -h 127.0.0.1 -U postgres -E UTF8 -T template0 --lc-collate=C --lc-ctype=C dbgw_test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The Chocolatey community feed has transient outages (HTTP 503);
+          # retry with backoff instead of failing the job on the first one.
+          $installed = $false
+          foreach ($wait in 0, 15, 45, 90) {
+            if ($wait) { Write-Host "retrying psqlodbc install in $wait s"; Start-Sleep -Seconds $wait }
+            choco install psqlodbc --version 18.0.8 -y --no-progress
+            if ($LASTEXITCODE -eq 0) { $installed = $true; break }
+          }
+          if (-not $installed) { throw 'psqlodbc installation failed after 4 attempts' }
+          $driver = Get-ChildItem 'HKLM:\SOFTWARE\ODBC\ODBCINST.INI' | ForEach-Object PSChildName | Where-Object { $_ -like 'PostgreSQL Unicode*' } | Select-Object -First 1
+          if (-not $driver) { throw 'psqlODBC Unicode driver not registered' }
+          "DBGW_E2E_CONNSTR=Driver={$driver};Server=127.0.0.1;Port=5432;Database=dbgw_test;Uid=postgres;Pwd=root" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          $env:RUSTFLAGS = '-C target-feature=+crt-static'
+          cargo build --release --locked -p dbgateway
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $log = "$env:RUNNER_TEMP\gateway.log"
+          $cfg = "$env:RUNNER_TEMP\gw.toml"
+          "[server]`nlisten = [`"127.0.0.1:19790`"]`n[log]`nlevel = `"debug`"`nfile = '$log'`n" | Out-File -Encoding ascii $cfg
+          # The runner terminates processes a step leaves behind (its job
+          # object). A process created through WMI is outside that job, so
+          # the gateway keeps running for the tool4d step.
+          $exe = (Resolve-Path target\release\dbgateway.exe).Path
+          $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+            CommandLine = "`"$exe`" serve --config `"$cfg`""; CurrentDirectory = (Get-Location).Path }
+          if ($r.ReturnValue -ne 0) { throw "could not start the gateway: $($r.ReturnValue)" }
+          Start-Sleep -Seconds 2
+          target\release\dbgateway.exe info --config "$env:RUNNER_TEMP\gw.toml"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Gateway reaches the database
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$DBGW_E2E_CONNSTR" | target/release/dbgateway query - "SELECT current_setting('server_encoding'), 'é😀'"
+      - name: Build plugin (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cmake -S plugin -B plugin/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build plugin/build --config Release --parallel
+      - name: Build plugin (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cmake -S plugin -B plugin/build -A x64
+          cmake --build plugin/build --config Release --parallel
+      - name: Enable test_integration
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os
+          cfg = {"host": "127.0.0.1:19790", "connstr": os.environ["DBGW_E2E_CONNSTR"],
+                 "blobType": "BYTEA", "dateType": "DATE"}
+          with open("plugin/DBGateway-test/Resources/integration.json", "w", encoding="utf-8") as f:
+              json.dump(cfg, f)
+          PY
+      - name: Gateway is still listening
+        shell: bash
+        run: |
+          python3 -c "import socket; socket.create_connection(('127.0.0.1', 19790), 5).close(); print('gateway listening')"
+      - name: tool4d with gateway
+        uses: ./.github/actions/tool4d-test
+        with:
+          project: plugin/DBGateway-test/Project/DBGateway.4DProject
+          startup_method: test_all
+      - name: Gateway log
+        if: always()
+        shell: bash
+        run: cat "$RUNNER_TEMP/gateway.log" || true
