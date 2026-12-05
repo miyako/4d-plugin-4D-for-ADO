@@ -9,11 +9,11 @@ whenever a provider is tested (specification §23.10), with the versions used.
 | Component | Platform | Status |
 |---|---|---|
 | Gateway | Linux x86-64 (Ubuntu 24.04) | Tested — development and CI only, not a supported deployment target |
-| Gateway | macOS universal (arm64 + x86-64) | Untested — builds expected (no platform-specific code beyond driver-manager paths) |
-| Gateway | Windows x86-64 | Untested |
-| Plugin | macOS universal `.bundle` | Untested — C++ layer compiled with the SDK headers and run against a mock 4D runtime only |
-| Plugin | Windows x86-64 `.4DX` | Untested |
-| 4D | 4D 21 / tool4d 21 (test project `compatibilityVersion` 2101) | Untested |
+| Gateway | macOS universal (arm64 + x86-64) | Builds in CI; arm64 slice tested end to end in CI (macos-latest) |
+| Gateway | Windows x86-64 | Builds in CI; tested end to end in CI (windows-latest) |
+| Plugin | macOS universal `.bundle` | Tested in CI with tool4d 21.1 (arm64): offline tests and end to end with PostgreSQL |
+| Plugin | Windows x86-64 `.4DX` | Tested in CI with tool4d 21.1: offline tests and end to end with PostgreSQL |
+| 4D | tool4d 21.1 (test project `compatibilityVersion` 2101) | Tested in CI; full 4D (non-headless, compiled mode, preemptive callers) untested |
 
 ## Backends
 
@@ -34,7 +34,7 @@ whenever a provider is tested (specification §23.10), with the versions used.
 | MySQL Connector/ODBC (Unicode driver) | — | — | Untested |
 | MariaDB Connector/ODBC | — | — | Untested |
 | Microsoft Access Database Engine (ACE) ODBC | — | Windows | Untested |
-| PostgreSQL Unicode | — | Windows, macOS | Untested |
+| PostgreSQL Unicode (psqlODBC) | Homebrew `psqlodbc` / Chocolatey `psqlodbc`, server 16 (macOS) and runner-image PostgreSQL (Windows) | unixODBC (macOS), Windows ODBC | **Tested in CI** through the plugin in tool4d |
 
 ## Driver requirements
 

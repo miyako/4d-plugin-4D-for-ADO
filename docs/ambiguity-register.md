@@ -57,13 +57,18 @@ Legend:
 
 ## Open verification items
 
-These need a real 4D host (tool4d on macOS/Windows), which was not available
-in the environment used for this implementation:
+The CI job `tool4d-end-to-end` (`.github/workflows/gateway.yml`) runs the test
+project in tool4d 21.1 on macOS and Windows against a gateway and PostgreSQL.
+Status after that job first passed:
 
-* **O-1** — `&I` output parameters with variables declared `var $i : Integer`
+* **O-1** — *Partly verified*: the overflow path of `GetIntegerField` behaves
+  as designed in tool4d. Still open: reading and adding in-range values with
+  `&I` output parameters with variables declared `var $i : Integer`
   (32-bit in current 4D). Confirm 4D converts correctly in both directions, or
   change the manifest to `&L` for the Integer getter and parameter.
-* **O-2** — Writing `&T` output parameters with `PA_SetUnistring` on the
+* **O-2** — *Verified on macOS and Windows*: `FieldName`, `GetStringField`
+  and `GetTextField` return their values to the caller (character-code
+  comparison, including supplementary-plane text). Original concern: writing `&T` output parameters with `PA_SetUnistring` on the
   `PA_GetStringParameter` slot (the legacy plugin pattern). The template
   documents `&Z` pointers as the supported way to return extra strings; if
   `&T` output does not reach the caller, switch `FieldName`, `GetStringField`
