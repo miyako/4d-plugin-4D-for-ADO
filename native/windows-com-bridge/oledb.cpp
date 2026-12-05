@@ -240,6 +240,7 @@ void OleDbCursor::read(size_t i, Cell &out, int64_t max_cell) {
             check_cell_size((int64_t)s.len, max_cell);
             out.kind = columns[i].family == DBGW_CELL_DECIMAL ? DBGW_CELL_DECIMAL : DBGW_CELL_TEXT;
             out.text.assign((const wchar_t *)s.v.ptr, (size_t)(s.len / sizeof(wchar_t)));
+            if (out.kind == DBGW_CELL_DECIMAL) out.text = normalize_decimal(out.text);
             return;
         }
         case DBTYPE_BYTES | DBTYPE_BYREF: {

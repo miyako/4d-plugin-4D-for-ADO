@@ -72,6 +72,9 @@ void variant_to_cell(const VARIANT &v, int32_t family, int64_t max_cell, Cell &o
 // Exact decimal text of a DECIMAL / CY value.
 std::wstring decimal_text(const DECIMAL &d);
 std::wstring currency_text(const CY &c);
+// Canonical decimal text from a provider's conversion: no '+' sign, a zero
+// before a leading point ("-.5" -> "-0.5"), no trailing point ("5." -> "5").
+std::wstring normalize_decimal(std::wstring s);
 // OLE automation date (VT_DATE) to y, m, d, H, M, S, ns.
 void ole_date_parts(double date, int32_t parts[7]);
 double ole_date_from_ymd(int32_t y, int32_t m, int32_t d);

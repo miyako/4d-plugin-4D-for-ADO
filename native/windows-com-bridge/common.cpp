@@ -1,5 +1,7 @@
 #include "common.hpp"
 
+#include <cwctype>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -161,6 +163,21 @@ static void bytes_from_safearray(SAFEARRAY *sa, int64_t max_cell, Cell &out) {
     }
 }
 
+std::wstring normalize_decimal(std::wstring s) {
+    size_t a = 0, b = s.size();
+    while (a < b && iswspace(s[a])) ++a;
+    while (b > a && iswspace(s[b - 1])) --b;
+    s = s.substr(a, b - a);
+    std::wstring sign;
+    if (!s.empty() && (s[0] == L'-' || s[0] == L'+')) {
+        if (s[0] == L'-') sign = L"-";
+        s.erase(0, 1);
+    }
+    if (!s.empty() && s[0] == L'.') s.insert(0, 1, L'0');
+    if (!s.empty() && s.back() == L'.') s.pop_back();
+    return sign + s;
+}
+
 void variant_to_cell(const VARIANT &v, int32_t family, int64_t max_cell, Cell &out) {
     out = Cell();
     switch (v.vt) {
@@ -215,6 +232,7 @@ void variant_to_cell(const VARIANT &v, int32_t family, int64_t max_cell, Cell &o
             check_cell_size((int64_t)n * 2, max_cell);
             out.kind = family == DBGW_CELL_DECIMAL ? DBGW_CELL_DECIMAL : DBGW_CELL_TEXT;
             out.text.assign(v.bstrVal ? v.bstrVal : L"", n);
+            if (out.kind == DBGW_CELL_DECIMAL) out.text = normalize_decimal(out.text);
             return;
         }
         case VT_ARRAY | VT_UI1:
