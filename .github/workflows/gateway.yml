@@ -168,6 +168,9 @@ jobs:
           cargo build --release --locked -p dbgateway
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "[server]`nlisten = [`"127.0.0.1:19790`"]`n[log]`nlevel = `"debug`"`n" | Out-File -Encoding ascii "$env:RUNNER_TEMP\gw.toml"
+          # Detach from the step's process tracking so the runner does not
+          # terminate the gateway when this step ends.
+          $env:RUNNER_TRACKING_ID = ''
           Start-Process -FilePath target\release\dbgateway.exe -ArgumentList 'serve','--config',"$env:RUNNER_TEMP\gw.toml" `
             -RedirectStandardError "$env:RUNNER_TEMP\gateway.log" -RedirectStandardOutput "$env:RUNNER_TEMP\gateway.out" -WindowStyle Hidden
           Start-Sleep -Seconds 2
@@ -198,6 +201,10 @@ jobs:
           with open("plugin/DBGateway-test/Resources/integration.json", "w", encoding="utf-8") as f:
               json.dump(cfg, f)
           PY
+      - name: Gateway is still listening
+        shell: bash
+        run: |
+          python3 -c "import socket; socket.create_connection(('127.0.0.1', 19790), 5).close(); print('gateway listening')"
       - name: tool4d with gateway
         uses: ./.github/actions/tool4d-test
         with:
