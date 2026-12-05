@@ -159,8 +159,15 @@ jobs:
           $env:PGPASSWORD = 'root'
           & "$env:PGBIN\createdb.exe" -h 127.0.0.1 -U postgres -E UTF8 -T template0 --lc-collate=C --lc-ctype=C dbgw_test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          choco install psqlodbc -y --no-progress
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The Chocolatey community feed has transient outages (HTTP 503);
+          # retry with backoff instead of failing the job on the first one.
+          $installed = $false
+          foreach ($wait in 0, 15, 45, 90) {
+            if ($wait) { Write-Host "retrying psqlodbc install in $wait s"; Start-Sleep -Seconds $wait }
+            choco install psqlodbc --version 18.0.8 -y --no-progress
+            if ($LASTEXITCODE -eq 0) { $installed = $true; break }
+          }
+          if (-not $installed) { throw 'psqlodbc installation failed after 4 attempts' }
           $driver = Get-ChildItem 'HKLM:\SOFTWARE\ODBC\ODBCINST.INI' | ForEach-Object PSChildName | Where-Object { $_ -like 'PostgreSQL Unicode*' } | Select-Object -First 1
           if (-not $driver) { throw 'psqlODBC Unicode driver not registered' }
           "DBGW_E2E_CONNSTR=Driver={$driver};Server=127.0.0.1;Port=5432;Database=dbgw_test;Uid=postgres;Pwd=root" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
