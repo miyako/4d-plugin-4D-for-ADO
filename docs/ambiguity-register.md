@@ -56,6 +56,7 @@ Legend:
 | A-33 | Thread safety | Decision | Commands are not thread-safe (cooperative processes only), as in the legacy product. | manifest |
 | A-34 | ADO cancellation | Decision | ADO runs statements synchronously; `cancellation` is false and a cancel request returns "not cancelled". Use `DBGW_Backend=oledb` for cancellable OLE DB access. | `windows_com.rs` |
 | A-35 | COM time precision | Decision | OLE DB TIME columns lose fractional seconds; ADO date/time values keep milliseconds only. 4D Time getters are second-resolution, so only `GetTextField` is affected. | — |
+| A-36 | ADO decimal precision | Decision (ADO behaviour kept) | ADO's `VT_DECIMAL` holds at most 28–29 significant digits; wider NUMERIC values lose trailing digits through ADO. OLE DB keeps every digit. | `windows_com.rs` |
 
 ## Open verification items
 

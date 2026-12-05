@@ -39,6 +39,10 @@ Known limits of the COM backends:
   fractional seconds of TIME columns are not returned (timestamps keep them).
 * ADO returns date/time values as OLE automation dates; fractions below a
   millisecond are lost.
+* ADO returns NUMERIC/DECIMAL values as `VT_DECIMAL`, which holds at most
+  28–29 significant digits; longer values lose their last digits (ADO
+  behaviour, as in the legacy ADO-based product). OLE DB reads them as text
+  and keeps every digit: use `DBGW_Backend=oledb` for wider numerics.
 * Values are fetched whole (no chunking), bounded by `limits.max_cell_bytes`.
 
 ## ODBC drivers

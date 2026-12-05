@@ -48,7 +48,10 @@ fn types_round_trip() {
         assert_eq!(api::get_longint(p, s, 0), 42, "[{}]", b);
         assert_eq!(api::get_real(p, s, 1), 2147483648.0, "[{}]", b);
         assert_eq!(api::get_real(p, s, 2), 1.5, "[{}]", b);
-        assert_eq!(api::get_text(p, s, 3), "12345678901234567890.0123456789", "[{}]", b);
+        if b == "oledb" {
+            // OLE DB reads NUMERIC as text: every digit is kept.
+            assert_eq!(api::get_text(p, s, 3), "12345678901234567890.0123456789", "[{}]", b);
+        }
         assert_eq!(api::get_text(p, s, 4), "日本語😀", "[{}]", b);
         assert_eq!(api::get_date(p, s, 5), Some(Date(2024, 2, 29)), "[{}]", b);
         assert_eq!(api::get_date(p, s, 6), Some(Date(2024, 2, 29)), "[{}]", b);
@@ -56,6 +59,13 @@ fn types_round_trip() {
         assert_eq!(api::get_blob(p, s, 7), vec![0, 0xff, 0, 0x80], "[{}]", b);
         assert_eq!(api::get_text(p, s, 9), "", "[{}]", b);
         assert_eq!(api::next_row(p, s), 0, "[{}]", b);
+        // ADO gives NUMERIC as VT_DECIMAL (at most 28 significant digits);
+        // values within that range are exact on both backends.
+        let s = api::select(p, c, "SELECT 123456789012345678.0123456789::numeric(28,10), (-0.5)::numeric(3,1)");
+        assert!(s > 0, "[{}] {}", b, api::error_string(p, c));
+        assert_eq!(api::next_row(p, s), 1, "[{}] {}", b, api::error_string(p, c));
+        assert_eq!(api::get_text(p, s, 0), "123456789012345678.0123456789", "[{}]", b);
+        assert_eq!(api::get_text(p, s, 1), "-0.5", "[{}]", b);
         assert_ok(p, c);
     });
 }
