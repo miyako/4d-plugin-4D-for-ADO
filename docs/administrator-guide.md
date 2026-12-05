@@ -1,0 +1,201 @@
+# Administrator guide
+
+The DBGateway service (`dbgateway`) runs on the machine that has the database
+drivers. The 4D plugin connects to it over TCP. It can run on the same machine
+as 4D (local mode, loopback only) or on another machine (remote mode, TLS and
+token required).
+
+## 1. Install
+
+1. Copy `dbgateway` (`dbgateway.exe` on Windows) to a directory of its own.
+2. Install the ODBC drivers for your databases. On macOS install a driver
+   manager too: unixODBC (`brew install unixodbc`) is searched first, then
+   iODBC. The driver must match the gateway's architecture.
+3. Write a configuration file, starting from
+   [`packaging/config/dbgateway.toml`](../packaging/config/dbgateway.toml),
+   and validate it:
+
+   ```bash
+   dbgateway check-config --config dbgateway.toml
+   ```
+
+4. Check the drivers and a connection from the gateway machine itself,
+   without 4D:
+
+   ```bash
+   dbgateway drivers
+   ```
+
+   ```bash
+   dbgateway test-connection --config dbgateway.toml -
+   ```
+
+   (type the connection string on standard input so the password stays out of
+   the shell history), and
+
+   ```bash
+   dbgateway query --config dbgateway.toml - "SELECT 1"
+   ```
+
+5. Run it: `dbgateway serve --config dbgateway.toml`.
+
+## 2. Running as a service
+
+### macOS (launchd)
+
+Use [`packaging/macos/com.4d.dbgateway.plist`](../packaging/macos/com.4d.dbgateway.plist).
+Edit the paths and the `UserName` (create a dedicated account with no login
+shell), then:
+
+```bash
+sudo cp com.4d.dbgateway.plist /Library/LaunchDaemons/
+```
+
+```bash
+sudo launchctl bootstrap system /Library/LaunchDaemons/com.4d.dbgateway.plist
+```
+
+Stop with `sudo launchctl bootout system/com.4d.dbgateway`. The gateway
+handles SIGTERM with a graceful shutdown bounded by
+`server.shutdown_grace_secs`.
+
+### Windows
+
+Native Windows service support (Service Control Manager integration) is
+**not implemented yet** (specification §3.3, Phase 6). Until it is, run
+`dbgateway.exe serve --config ...` from a scheduled task that starts at boot
+or under a service wrapper of your choice, under a dedicated low-privilege
+account. The gateway stops gracefully on Ctrl-C / Ctrl-Break and console
+close.
+
+## 3. Local and remote mode
+
+**Local** (default): `listen = ["127.0.0.1:19790"]`, `auth.mode = "none"`.
+Only processes on the same machine can connect. In 4D, pass `""` as the host.
+
+**Remote**: listen on a reachable address with TLS and tokens.
+
+```toml
+[server]
+listen = ["0.0.0.0:19790"]
+
+[tls]
+cert = "/usr/local/dbgateway/etc/server.crt"
+key  = "/usr/local/dbgateway/etc/server.key"
+
+[auth]
+mode = "token"
+token_sha256 = ["9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"]
+```
+
+The gateway refuses to start if a non-loopback listener lacks TLS or token
+authentication. Clients refuse to send plaintext to non-loopback addresses.
+
+### Tokens
+
+Generate a random token of at least 16 characters, give it to the 4D
+application, and store only its hash in the configuration:
+
+```bash
+openssl rand -base64 32 | tr -d '\n' | dbgateway hash-token
+```
+
+Several hashes can be listed, which allows rotating tokens without downtime:
+add the new hash, update the clients, remove the old hash, restart.
+
+The 4D side passes the token with `DBGW_GatewayToken=...` in the connection
+string or, better, in the environment variable `DBGATEWAY_TOKEN` of the 4D
+process, so it does not appear in 4D code.
+
+### Certificates
+
+* `tls.cert` is a PEM chain (server certificate first), `tls.key` a PEM key
+  (PKCS#8, PKCS#1 or SEC1).
+* Clients verify the certificate against the system roots, or against
+  `DBGW_GatewayCA` (a PEM file that **replaces** the system roots) for a
+  private CA. The certificate must name the host the client connects to, or
+  the name given in `DBGW_GatewayServerName`.
+* Mutual TLS: set `tls.client_ca`; clients then present
+  `DBGW_ClientCert` / `DBGW_ClientKey`.
+* `tls.min_version` is `1.2` (default) or `1.3`.
+
+## 4. Configuration reference
+
+See the commented [example](../packaging/config/dbgateway.toml). Unknown keys
+are errors. Summary:
+
+| Section | Key | Default | Meaning |
+|---|---|---|---|
+| server | `listen` | `["127.0.0.1:19790"]` | Addresses to listen on |
+| server | `max_clients` | 64 | Concurrent sessions (4D connections to the gateway); more get 1026 |
+| server | `max_connections_per_session` | 16 | Database connections per session |
+| server | `max_cursors_per_connection` | 32 | Open selections per database connection |
+| server | `idle_timeout_secs` | 1800 | Close sessions idle this long |
+| server | `handshake_timeout_secs` | 10 | Time allowed for `hello`/`auth` |
+| server | `shutdown_grace_secs` | 10 | Time running requests get at shutdown |
+| tls | `cert`, `key`, `client_ca`, `min_version` | — | See above |
+| auth | `mode` | `none` | `none` or `token` |
+| auth | `token_sha256` | — | Accepted token hashes |
+| auth | `failure_delay_ms` | 500 | Delay after a failed attempt; three failures close the session |
+| limits | `max_json_bytes` | 16 MiB | Largest control message |
+| limits | `max_blob_bytes` | 256 MiB | Largest binary parameter |
+| limits | `max_cell_bytes` | 256 MiB | Largest single value read from the database |
+| limits | `max_fetch_bytes` / `max_fetch_rows` | 8 MiB / 1000 | Per fetch round trip |
+| limits | `max_buffered_bytes` | 256 MiB | Memory for materialized cursors (drivers with one active statement) |
+| limits | `default_inline_max` | 1 MiB | Larger values are fetched separately |
+| limits | `query_timeout_secs` | 0 | Default statement timeout (0 = driver default) |
+| limits | `login_timeout_secs` | 30 | Default database login timeout |
+| odbc | `enabled` | true | |
+| odbc | `driver_manager` | platform search | Path of the ODBC driver manager library |
+| pool | `enabled` | false | Reuse database connections |
+| pool | `max_idle_per_key`, `idle_secs` | 4, 300 | |
+| log | `level` | info | error, warn, info, debug |
+| log | `file` | stderr | |
+| log | `log_sql` | false | Log SQL text (never parameter values) |
+
+### Pooling
+
+Off by default. When on, a database connection is returned to the pool when
+4D closes it, only if all its selections were closed and the driver reset
+succeeded; it is reused only for exactly the same backend and connection string
+(credentials included). Session state that a reset cannot undo (temporary
+tables, `SET` options, open transactions on drivers without reset support)
+could leak between users of the same connection string; enable pooling only
+when the application does not rely on such state.
+
+## 5. Logs
+
+JSON lines, one event per line, to standard error or `log.file`. Each line has
+`ts`, `level`, `msg` and fields such as `session`, `peer`, `conn`, `op`,
+`ms`, `code`. Passwords, tokens and keys in connection strings are replaced by
+`***`; parameter values are never logged; SQL text only with `log_sql = true`.
+
+## 6. Security checklist
+
+* Keep the default loopback listener unless remote access is needed.
+* For remote access: TLS with a certificate from a CA the clients trust,
+  token authentication, a firewall rule limited to the 4D servers, and
+  consider mutual TLS.
+* Run the gateway under a dedicated account without administrator rights; give
+  that account only the database permissions the application needs.
+* Store tokens as hashes only (the configuration never holds a token).
+* Protect the configuration file and the TLS key (readable by the gateway
+  account only).
+* Prefer integrated authentication or DSNs with stored credentials over
+  passwords in 4D code where the driver supports it.
+* Review limits (`max_clients`, sizes) for your workload; they bound the memory
+  a client can make the gateway use.
+* Keep `log_sql` off in production if SQL text can contain personal data.
+
+## 7. Diagnostics
+
+| Command | Use |
+|---|---|
+| `dbgateway info --config F` | Version, listeners, TLS/auth summary, backend availability |
+| `dbgateway check-config --config F` | Validate a configuration |
+| `dbgateway drivers` | Installed ODBC drivers and DSNs as the gateway sees them |
+| `dbgateway test-connection --config F -` | Open/close a database connection locally |
+| `dbgateway query --config F - SQL` | Run a query locally, print up to 20 rows |
+| `dbgateway version` | Version and protocol version |
+
+See also [troubleshooting](troubleshooting.md).

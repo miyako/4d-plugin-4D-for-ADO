@@ -1,0 +1,11 @@
+{
+    "Tests": {
+        "methods": [
+            "test_all",
+            "test_offline",
+            "test_integration",
+            "assert_text"
+        ]
+    },
+    "trash": {}
+}

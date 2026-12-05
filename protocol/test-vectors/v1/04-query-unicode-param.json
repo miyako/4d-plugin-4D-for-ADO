@@ -1,0 +1,26 @@
+{
+  "description": "Query with a Unicode text parameter (BMP, supplementary plane, combining mark).",
+  "valid": true,
+  "type": "request",
+  "request_id": 7,
+  "json": {
+    "op": "query",
+    "args": {
+      "conn": 3,
+      "sql": "SELECT * FROM \"表\" WHERE name = %1",
+      "params": [
+        {
+          "tag": 1,
+          "kind": "text",
+          "value": {
+            "text": "日本語 😀 é"
+          }
+        }
+      ]
+    }
+  },
+  "json_utf8_hex": "7b226f70223a227175657279222c2261726773223a7b22636f6e6e223a332c2273716c223a2253454c454354202a2046524f4d205c22e8a1a85c22205748455245206e616d65203d202531222c22706172616d73223a5b7b22746167223a312c226b696e64223a2274657874222c2276616c7565223a7b2274657874223a22e697a5e69cace8aa9e20f09f98802065cc81227d7d5d7d7d",
+  "blobs_hex": [],
+  "chunk_size": 1048576,
+  "wire_hex": "444701010000000000000007000000977b226f70223a227175657279222c2261726773223a7b22636f6e6e223a332c2273716c223a2253454c454354202a2046524f4d205c22e8a1a85c22205748455245206e616d65203d202531222c22706172616d73223a5b7b22746167223a312c226b696e64223a2274657874222c2276616c7565223a7b2274657874223a22e697a5e69cace8aa9e20f09f98802065cc81227d7d5d7d7d"
+}

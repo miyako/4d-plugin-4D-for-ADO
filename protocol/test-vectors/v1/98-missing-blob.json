@@ -1,0 +1,5 @@
+{
+  "description": "Header announces one blob; stream ends after the JSON frame.",
+  "valid": false,
+  "wire_hex": "4447010100000001000000040000000d7b226f70223a2270696e67227d"
+}

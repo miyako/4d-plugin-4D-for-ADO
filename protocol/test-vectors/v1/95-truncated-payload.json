@@ -1,0 +1,5 @@
+{
+  "description": "Payload shorter than the header's length.",
+  "valid": false,
+  "wire_hex": "4447010100000000000000010000000d7b226f70223a2270696e"
+}

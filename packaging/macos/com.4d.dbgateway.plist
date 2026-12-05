@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd job for the DBGateway service. Install as a system daemon:
+    sudo cp com.4d.dbgateway.plist /Library/LaunchDaemons/
+    sudo launchctl bootstrap system /Library/LaunchDaemons/com.4d.dbgateway.plist
+  Stop / remove:
+    sudo launchctl bootout system/com.4d.dbgateway
+  Adjust the paths and UserName below first. The gateway handles SIGTERM
+  (sent by launchd on bootout) with a bounded graceful shutdown.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.4d.dbgateway</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/dbgateway/bin/dbgateway</string>
+        <string>serve</string>
+        <string>--config</string>
+        <string>/usr/local/dbgateway/etc/dbgateway.toml</string>
+    </array>
+    <key>UserName</key>
+    <string>_dbgateway</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <key>ExitTimeOut</key>
+    <integer>30</integer>
+    <key>StandardErrorPath</key>
+    <string>/usr/local/dbgateway/log/dbgateway.log</string>
+    <key>ProcessType</key>
+    <string>Standard</string>
+</dict>
+</plist>

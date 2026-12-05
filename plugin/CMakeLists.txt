@@ -97,6 +97,9 @@ if(APPLE)
     find_library(COREFOUNDATION_FRAMEWORK CoreFoundation REQUIRED)
     target_link_libraries(${PLUGIN_NAME} PRIVATE "${COREGRAPHICS_FRAMEWORK}"
         "${CORE_LIB}" "${SECURITY_FRAMEWORK}" "${COREFOUNDATION_FRAMEWORK}" iconv)
+    # Export only the entry point so the statically linked Rust code cannot
+    # clash with another plugin's copy of the same symbols.
+    target_link_options(${PLUGIN_NAME} PRIVATE "LINKER:-exported_symbol,_FourDPackex")
 elseif(WIN32)
     add_library(${PLUGIN_NAME} SHARED ${PLUGIN_SOURCES} ${PLUGIN_HEADERS})
     set(PLUGIN_OUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${PLUGIN_NAME}-test/Plugins/${PLUGIN_NAME}/Contents/Windows64")

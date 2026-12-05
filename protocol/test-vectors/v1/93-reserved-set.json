@@ -1,0 +1,5 @@
+{
+  "description": "Reserved byte is not zero.",
+  "valid": false,
+  "wire_hex": "4447010100010000000000010000000d7b226f70223a2270696e67227d"
+}
