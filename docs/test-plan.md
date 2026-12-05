@@ -55,7 +55,7 @@ when `plugin/DBGateway-test/Resources/integration.json` exists (see
 | §18.6 Network | `network.rs`: `gateway_unavailable`, `client_refuses_plaintext_to_remote_host`, `gateway_restart_invalidates_handles`, `token_authentication`, `tls_server_and_client_verification`, `mutual_tls`, `malformed_and_oversized_frames_are_rejected`, `idle_timeout_releases_session`, `concurrent_clients`, `cancel_running_query`, `graceful_shutdown_is_bounded`, `info_reports_backends` | Pass |
 | §15 Logs | `logging.rs`: `passwords_and_tokens_are_not_logged` | Pass |
 | §7 Plugin marshaling | `tests/plugin-harness` (every command through `PluginMain` with 4D parameter slots; Unicode mode with psqlODBC) | Pass (mock runtime) |
-| §7 Plugin in 4D | `plugin/DBGateway-test` (`test_offline`, `test_integration`) | Pending: needs tool4d on macOS/Windows |
+| §7 Plugin in 4D | `plugin/DBGateway-test` (`test_offline`; `test_integration` only with `Resources/integration.json`) | CI: *Build and Test* workflow, tool4d on macOS and Windows |
 
 ## Pending coverage
 

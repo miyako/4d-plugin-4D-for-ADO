@@ -63,6 +63,14 @@ macOS build add `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"` to the first
 command (default: the host architecture); the Rust library is built per
 architecture and joined with `lipo`.
 
+## Continuous integration
+
+| Workflow | File | Runs |
+|---|---|---|
+| Build and Test | `.github/workflows/test.yml` (generated from the pinned template) | Builds the plugin for macOS universal and Windows x64, runs the tool4d test project (`test_all` must print `PASS`), stages and checks the combined package layout |
+| Gateway and protocol | `.github/workflows/gateway.yml` | Rust tests with PostgreSQL and SQLite ODBC drivers on Linux, the plugin mock-runtime harness, protocol vector reproducibility, gateway builds for macOS universal and Windows x64, pipeline drift and notice checks |
+| Bump version / Build | `bump-version.yml`, `release.yml` (generated) | Manual only. Release signing needs the repository's signing secrets and environment, which are not configured by this repository |
+
 ## Documentation
 
 * [User guide](docs/user-guide.md) — commands, connection strings, parameters, error codes

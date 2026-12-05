@@ -1,0 +1,41 @@
+{
+  "build_dir": "plugin/build",
+  "bundle_identifier": "com.4d.DBGateway",
+  "consumer_workflows": [
+    "gateway.yml"
+  ],
+  "dependencies": {
+    "allowed_licenses": [
+      "Apache-2.0",
+      "BSD-3-Clause",
+      "ISC",
+      "MIT"
+    ],
+    "components": {
+      "dbgw-client": {
+        "license": "Apache-2.0 AND BSD-3-Clause AND ISC AND MIT",
+        "notice": "dbgw-client.txt",
+        "platforms": [
+          "macos",
+          "windows"
+        ]
+      }
+    },
+    "copyleft_acknowledged": [],
+    "notices_dir": "THIRD-PARTY-NOTICES",
+    "profile": "static",
+    "windows": "none"
+  },
+  "macos_deployment_target": "11.0",
+  "native_tests": false,
+  "product": "DBGateway",
+  "profile": "macos-universal-windows-x64",
+  "release_branch": "main",
+  "schema": 1,
+  "sdk_dir": "4D-Plugin-SDK",
+  "signing_environment": "release-signing",
+  "signing_policy": "developer-id",
+  "source_dir": "plugin",
+  "startup_method": "test_all",
+  "test_project": "plugin/DBGateway-test/Project/DBGateway.4DProject"
+}

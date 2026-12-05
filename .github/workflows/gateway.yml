@@ -1,0 +1,110 @@
+name: Gateway and protocol
+
+# Consumer-owned workflow (declared in .github/plugin-pipeline.json). The
+# generated "Build and Test" workflow builds the plugin and runs tool4d; this
+# one tests the Rust gateway, client and protocol against real ODBC drivers,
+# runs the plugin C++ layer against the mock 4D runtime, builds the gateway on
+# macOS and Windows, and checks that the managed pipeline still matches the
+# pinned template.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Managed pipeline matches the pinned template
+        run: |
+          python3 4d-plugin-template/scripts/generate_plugin_pipeline.py \
+            --config .github/plugin-pipeline.json --output "$PWD" --check
+      - name: Third-party notices are current
+        run: python3 scripts/third_party_notices.py --check
+
+  linux-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: dbgw_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DBGW_TEST_PG: "Driver={PostgreSQL Unicode};Server=127.0.0.1;Port=5432;Database=dbgw_test;Uid=postgres"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install ODBC driver manager and drivers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends unixodbc unixodbc-dev odbc-postgresql libsqliteodbc
+          odbcinst -q -d
+      - name: Protocol test vectors are reproducible
+        run: |
+          python3 protocol/test-vectors/generate.py
+          git diff --exit-code -- protocol/test-vectors
+      - name: Rust tests
+        run: cargo test --workspace --locked
+      - name: Plugin layer against the mock 4D runtime
+        run: tests/plugin-harness/run.sh
+
+  gateway-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+          - os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (macOS universal)
+        if: runner.os == 'macOS'
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '11.0'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --locked -p dbgateway --target aarch64-apple-darwin
+          cargo build --release --locked -p dbgateway --target x86_64-apple-darwin
+          mkdir -p dist
+          lipo -create -output dist/dbgateway \
+            target/aarch64-apple-darwin/release/dbgateway target/x86_64-apple-darwin/release/dbgateway
+          lipo -info dist/dbgateway
+          dist/dbgateway version
+          dist/dbgateway info
+      - name: Build (Windows x64)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release --locked -p dbgateway --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/dbgateway.exe dist/
+          dist/dbgateway.exe version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dist/dbgateway.exe info
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Windows unit tests
+        if: runner.os == 'Windows'
+        run: cargo test --locked -p dbgw-protocol -p dbgw-client --lib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dbgateway-${{ runner.os }}-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
