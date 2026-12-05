@@ -34,7 +34,7 @@ whenever a provider is tested (specification §23.10), with the versions used.
 | MySQL Connector/ODBC (Unicode driver) | — | — | Untested |
 | MariaDB Connector/ODBC | — | — | Untested |
 | Microsoft Access Database Engine (ACE) ODBC | — | Windows | Untested |
-| PostgreSQL Unicode (psqlODBC) | Homebrew `psqlodbc` / Chocolatey `psqlodbc`, server 16 (macOS) and runner-image PostgreSQL (Windows) | unixODBC (macOS), Windows ODBC | **Tested in CI** | Through the plugin in tool4d: parameters of every kind, Unicode text, Blob, date, time, overflow and backend errors. |
+| PostgreSQL Unicode (psqlODBC) | Homebrew `psqlodbc` / Chocolatey `psqlodbc`, server 16 (macOS) and runner-image PostgreSQL (Windows) | unixODBC (macOS), Windows ODBC | **Tested in CI** | Through the plugin in tool4d: LongInt, Text, Real, Date and Blob parameters, Unicode text, Blob, date, time, overflow and backend errors. |
 
 ## Driver requirements
 
