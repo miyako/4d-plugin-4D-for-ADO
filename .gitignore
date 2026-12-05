@@ -1,0 +1,10 @@
+/target/
+**/build/
+**/cmake-build/
+plugin/DBGateway-test/Plugins/
+plugin/DBGateway-test/Data/
+plugin/DBGateway-test/Project/DerivedData/
+plugin/DBGateway-test/userPreferences.*
+**/xcuserdata/
+*.vcxproj.user
+.DS_Store

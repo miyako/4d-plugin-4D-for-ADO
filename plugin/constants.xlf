@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<xliff version="1.0" xmlns:d4="http://www.4d.com/d4-ns">
+<header>
+    <note>DBGateway</note>
+</header>
+<group resname="themes">
+    <trans-unit id="dbgw_errors" resname="dbgw_errors" translate="no">
+        <source>DBGateway Errors</source>
+    </trans-unit>
+</group>
+<group restype="x-4DK#" d4:groupName="dbgw_errors">
+    <trans-unit d4:value="1001:L" id="dbgw_err_1">
+        <source>DBGW_ERR_INVALID_CONNECTION</source>
+    </trans-unit>
+    <trans-unit d4:value="1002:L" id="dbgw_err_2">
+        <source>DBGW_ERR_INVALID_SELECTION</source>
+    </trans-unit>
+    <trans-unit d4:value="1003:L" id="dbgw_err_3">
+        <source>DBGW_ERR_GATEWAY_UNREACHABLE</source>
+    </trans-unit>
+    <trans-unit d4:value="1004:L" id="dbgw_err_4">
+        <source>DBGW_ERR_CONNECTION_LOST</source>
+    </trans-unit>
+    <trans-unit d4:value="1005:L" id="dbgw_err_5">
+        <source>DBGW_ERR_PROTOCOL</source>
+    </trans-unit>
+    <trans-unit d4:value="1006:L" id="dbgw_err_6">
+        <source>DBGW_ERR_TIMEOUT</source>
+    </trans-unit>
+    <trans-unit d4:value="1007:L" id="dbgw_err_7">
+        <source>DBGW_ERR_TLS</source>
+    </trans-unit>
+    <trans-unit d4:value="1008:L" id="dbgw_err_8">
+        <source>DBGW_ERR_AUTH_FAILED</source>
+    </trans-unit>
+    <trans-unit d4:value="1009:L" id="dbgw_err_9">
+        <source>DBGW_ERR_INVALID_ARGUMENT</source>
+    </trans-unit>
+    <trans-unit d4:value="1010:L" id="dbgw_err_10">
+        <source>DBGW_ERR_NO_CURRENT_ROW</source>
+    </trans-unit>
+    <trans-unit d4:value="1011:L" id="dbgw_err_11">
+        <source>DBGW_ERR_FIELD_INDEX</source>
+    </trans-unit>
+    <trans-unit d4:value="1012:L" id="dbgw_err_12">
+        <source>DBGW_ERR_CONVERSION</source>
+    </trans-unit>
+    <trans-unit d4:value="1013:L" id="dbgw_err_13">
+        <source>DBGW_ERR_OVERFLOW</source>
+    </trans-unit>
+    <trans-unit d4:value="1014:L" id="dbgw_err_14">
+        <source>DBGW_ERR_NULL_VALUE</source>
+    </trans-unit>
+    <trans-unit d4:value="1015:L" id="dbgw_err_15">
+        <source>DBGW_ERR_MISSING_PARAMETER</source>
+    </trans-unit>
+    <trans-unit d4:value="1016:L" id="dbgw_err_16">
+        <source>DBGW_ERR_TAG_SYNTAX</source>
+    </trans-unit>
+    <trans-unit d4:value="1017:L" id="dbgw_err_17">
+        <source>DBGW_ERR_LIMIT_EXCEEDED</source>
+    </trans-unit>
+    <trans-unit d4:value="1018:L" id="dbgw_err_18">
+        <source>DBGW_ERR_UNSUPPORTED</source>
+    </trans-unit>
+    <trans-unit d4:value="1019:L" id="dbgw_err_19">
+        <source>DBGW_ERR_BACKEND</source>
+    </trans-unit>
+    <trans-unit d4:value="1020:L" id="dbgw_err_20">
+        <source>DBGW_ERR_BACKEND_CONNECT</source>
+    </trans-unit>
+    <trans-unit d4:value="1021:L" id="dbgw_err_21">
+        <source>DBGW_ERR_CANCELLED</source>
+    </trans-unit>
+    <trans-unit d4:value="1022:L" id="dbgw_err_22">
+        <source>DBGW_ERR_INTERNAL</source>
+    </trans-unit>
+    <trans-unit d4:value="1023:L" id="dbgw_err_23">
+        <source>DBGW_ERR_VERSION_MISMATCH</source>
+    </trans-unit>
+    <trans-unit d4:value="1024:L" id="dbgw_err_24">
+        <source>DBGW_ERR_CONFIG</source>
+    </trans-unit>
+    <trans-unit d4:value="1025:L" id="dbgw_err_25">
+        <source>DBGW_ERR_BACKEND_UNAVAILABLE</source>
+    </trans-unit>
+    <trans-unit d4:value="1026:L" id="dbgw_err_26">
+        <source>DBGW_ERR_BUSY</source>
+    </trans-unit>
+</group>
+</xliff>

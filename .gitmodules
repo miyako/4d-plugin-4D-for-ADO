@@ -1,0 +1,6 @@
+[submodule "4D-Plugin-SDK"]
+	path = 4D-Plugin-SDK
+	url = https://github.com/4d/4D-Plugin-SDK.git
+[submodule "4d-plugin-template"]
+	path = 4d-plugin-template
+	url = https://github.com/miyako/4d-plugin-template.git
