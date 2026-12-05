@@ -167,12 +167,16 @@ jobs:
           $env:RUSTFLAGS = '-C target-feature=+crt-static'
           cargo build --release --locked -p dbgateway
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "[server]`nlisten = [`"127.0.0.1:19790`"]`n[log]`nlevel = `"debug`"`n" | Out-File -Encoding ascii "$env:RUNNER_TEMP\gw.toml"
-          # Detach from the step's process tracking so the runner does not
-          # terminate the gateway when this step ends.
-          $env:RUNNER_TRACKING_ID = ''
-          Start-Process -FilePath target\release\dbgateway.exe -ArgumentList 'serve','--config',"$env:RUNNER_TEMP\gw.toml" `
-            -RedirectStandardError "$env:RUNNER_TEMP\gateway.log" -RedirectStandardOutput "$env:RUNNER_TEMP\gateway.out" -WindowStyle Hidden
+          $log = "$env:RUNNER_TEMP\gateway.log"
+          $cfg = "$env:RUNNER_TEMP\gw.toml"
+          "[server]`nlisten = [`"127.0.0.1:19790`"]`n[log]`nlevel = `"debug`"`nfile = '$log'`n" | Out-File -Encoding ascii $cfg
+          # The runner terminates processes a step leaves behind (its job
+          # object). A process created through WMI is outside that job, so
+          # the gateway keeps running for the tool4d step.
+          $exe = (Resolve-Path target\release\dbgateway.exe).Path
+          $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+            CommandLine = "`"$exe`" serve --config `"$cfg`""; CurrentDirectory = (Get-Location).Path }
+          if ($r.ReturnValue -ne 0) { throw "could not start the gateway: $($r.ReturnValue)" }
           Start-Sleep -Seconds 2
           target\release\dbgateway.exe info --config "$env:RUNNER_TEMP\gw.toml"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
