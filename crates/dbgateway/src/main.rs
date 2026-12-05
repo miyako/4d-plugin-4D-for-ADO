@@ -1,6 +1,6 @@
 //! `dbgateway` command-line interface.
 
-use dbgateway::backend::{odbc::OdbcBackend, Backend, FetchLimits, OpenSpec};
+use dbgateway::backend::{self, odbc::OdbcBackend, Backend, FetchLimits, OpenSpec};
 use dbgateway::config::Config;
 use dbgateway::log::{self, Level};
 use dbgw_protocol::connstr;
@@ -65,7 +65,9 @@ fn load(o: &Opts) -> Result<Config, String> {
     }
 }
 
-fn read_connstr(arg: &str) -> Result<String, String> {
+/// Reads a connection string and selects its backend (DBGW_Backend or the
+/// shape of the string). Returns the backend name and the native string.
+fn read_connstr(arg: &str) -> Result<(String, String), String> {
     let raw = if arg == "-" {
         let mut s = String::new();
         std::io::stdin().read_to_string(&mut s).map_err(|e| e.to_string())?;
@@ -75,10 +77,11 @@ fn read_connstr(arg: &str) -> Result<String, String> {
     };
     let split = connstr::split(&raw).map_err(|e| e.0)?;
     let backend = connstr::select_backend(&split).map_err(|e| e.0)?;
-    if backend != "odbc" {
-        return Err(format!("backend '{}' is not available in this build", backend));
-    }
-    Ok(split.native)
+    Ok((backend, split.native))
+}
+
+fn backends(cfg: &Config) -> Vec<std::sync::Arc<dyn Backend>> {
+    backend::registry(cfg.odbc.enabled.then(|| cfg.odbc.driver_manager.clone()))
 }
 
 fn run(args: Vec<String>) -> Result<(), String> {
@@ -121,13 +124,13 @@ fn run(args: Vec<String>) -> Result<(), String> {
             );
             println!("auth: {} ({} token hash(es) configured)", cfg.auth.mode, cfg.auth.token_sha256.len());
             println!("pool: {}", if cfg.pool.enabled { "enabled" } else { "disabled" });
-            let odbc = OdbcBackend::new(cfg.odbc.driver_manager.clone());
-            match odbc.check_available() {
-                Ok(d) => println!("backend odbc: available — {}", d),
-                Err(e) => println!("backend odbc: unavailable — {}", e.message),
-            }
-            for b in ["oledb", "ado"] {
-                println!("backend {}: unavailable — {}", b, dbgateway::session::unavailable_reason(b));
+            let all = backends(&cfg);
+            for name in ["odbc", "oledb", "ado"] {
+                match all.iter().find(|b| b.name() == name).map(|b| b.check_available()) {
+                    Some(Ok(d)) => println!("backend {}: available — {}", name, d),
+                    Some(Err(e)) => println!("backend {}: unavailable — {}", name, e.message),
+                    None => println!("backend {}: unavailable — {}", name, dbgateway::session::unavailable_reason(name)),
+                }
             }
             Ok(())
         }
@@ -147,9 +150,12 @@ fn run(args: Vec<String>) -> Result<(), String> {
         }
         "test-connection" | "query" => {
             let cfg = load(&o)?;
-            let cs = read_connstr(o.rest.first().ok_or("missing connection string")?)?;
-            let odbc = OdbcBackend::new(cfg.odbc.driver_manager.clone());
-            let mut conn = odbc
+            let (name, cs) = read_connstr(o.rest.first().ok_or("missing connection string")?)?;
+            let backend = backends(&cfg)
+                .into_iter()
+                .find(|b| b.name() == name)
+                .ok_or_else(|| format!("backend '{}' is unavailable: {}", name, dbgateway::session::unavailable_reason(&name)))?;
+            let mut conn = backend
                 .connect(&OpenSpec {
                     conn_str: cs,
                     login_timeout: Some(cfg.limits.login_timeout_secs).filter(|t| *t > 0),
@@ -157,7 +163,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
                     app_name: None,
                 })
                 .map_err(|e| e.display_string())?;
-            println!("connected: dbms={:?} driver={:?}", conn.dbms_name(), conn.driver_name());
+            println!("connected ({}): dbms={:?} driver={:?}", name, conn.dbms_name(), conn.driver_name());
             println!("capabilities: {}", serde_json::to_string(&conn.capabilities()).unwrap_or_default());
             if cmd == "query" {
                 let sql = o.rest.get(1).ok_or("missing SQL")?;

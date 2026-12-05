@@ -1,6 +1,8 @@
 //! Backend adapter interface. Every backend (ODBC, OLE DB, ADO) implements
 //! these traits; nothing backend-specific crosses this boundary.
 
+#[cfg(windows)]
+pub mod com;
 pub mod odbc;
 
 use dbgw_protocol::messages::{Capabilities, Column, ParamKind};
@@ -95,9 +97,18 @@ pub trait Cursor: Send {
     fn next_row(&mut self) -> Result<Option<Vec<Cell>>, WireError>;
 }
 
-/// The set of backends compiled into this gateway.
-pub fn registry(odbc_library: Option<String>) -> Vec<Arc<dyn Backend>> {
-    // OLE DB and ADO adapters (Windows, Phase 4) are not part of this build;
-    // requests for them fail with `backend_unavailable`.
-    vec![Arc::new(odbc::OdbcBackend::new(odbc_library))]
+/// The set of backends compiled into this gateway. `odbc` is `None` when the
+/// ODBC backend is disabled in the configuration; otherwise it holds the
+/// configured driver manager (or `None` inside for the default).
+pub fn registry(odbc: Option<Option<String>>) -> Vec<Arc<dyn Backend>> {
+    let mut v: Vec<Arc<dyn Backend>> = Vec::new();
+    if let Some(library) = odbc {
+        v.push(Arc::new(odbc::OdbcBackend::new(library)));
+    }
+    #[cfg(windows)]
+    {
+        v.push(Arc::new(com::ComBackend::oledb()));
+        v.push(Arc::new(com::ComBackend::ado()));
+    }
+    v
 }

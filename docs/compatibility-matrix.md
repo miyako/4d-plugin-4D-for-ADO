@@ -20,8 +20,26 @@ whenever a provider is tested (specification §23.10), with the versions used.
 | Backend | Platform | Status |
 |---|---|---|
 | ODBC | Windows, macOS | Implemented; see drivers below |
-| OLE DB | Windows | **Not implemented** (Phase 4). Requests fail with 1025 *backend unavailable*. |
-| ADO | Windows | **Not implemented** (Phase 4). Requests fail with 1025 *backend unavailable*. Connection strings containing `Provider=` select this backend unless `DBGW_Backend=odbc` is given. |
+| OLE DB | Windows | Implemented. Any registered provider through the OLE DB service components (`IDataInitialize`). Cancellation through `ICommand::Cancel`. Selected with `DBGW_Backend=oledb`. |
+| ADO | Windows | Implemented (ADODB, `msado15.dll`). Cancellation is reported as unsupported (synchronous execution); command timeouts apply. Connection strings containing `Provider=` select this backend unless `DBGW_Backend` says otherwise. |
+| OLE DB / ADO on macOS | macOS | Not applicable: COM exists only on Windows; requests fail with 1025. |
+
+## OLE DB providers
+
+| Provider | Through | Status | Notes |
+|---|---|---|---|
+| Microsoft OLE DB Provider for ODBC (MSDASQL) | psqlODBC Unicode (Chocolatey `psqlodbc` 18.0.8), runner-image PostgreSQL | **Tested in CI** (`windows-com-tests`), both ADO and OLE DB | Types, every parameter kind (including long text and 20 KB binary), Unicode, provider errors with SQLSTATE, several open selections, connect errors, command timeout, OLE DB cancel. |
+| Microsoft OLE DB Driver for SQL Server (MSOLEDBSQL) | — | Untested | |
+| Microsoft Access Database Engine (ACE.OLEDB) | — | Untested | |
+| Oracle Provider for OLE DB | — | Untested | |
+
+Known limits of the COM backends:
+
+* OLE DB fetches `DBTYPE_DBTIME` columns as hours, minutes and seconds;
+  fractional seconds of TIME columns are not returned (timestamps keep them).
+* ADO returns date/time values as OLE automation dates; fractions below a
+  millisecond are lost.
+* Values are fetched whole (no chunking), bounded by `limits.max_cell_bytes`.
 
 ## ODBC drivers
 

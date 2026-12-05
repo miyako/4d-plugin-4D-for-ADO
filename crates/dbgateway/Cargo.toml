@@ -24,3 +24,6 @@ toml.workspace = true
 sha2.workspace = true
 getrandom.workspace = true
 ctrlc = { version = "3", features = ["termination"] }
+
+[build-dependencies]
+cc = "1"
