@@ -54,6 +54,9 @@ Legend:
 | A-31 | Transactions | Decision | No dedicated commands (none in the inventory); `Execute("BEGIN TRANSACTION")` etc. are passed through and behave as the driver defines (ODBC autocommit is on). | — |
 | A-32 | Time getter fractions | Decision | Truncated to whole seconds (4D Time has second resolution); `GetTextField` keeps fractions. | `convert.rs` |
 | A-33 | Thread safety | Decision | Commands are not thread-safe (cooperative processes only), as in the legacy product. | manifest |
+| A-34 | ADO cancellation | Decision | ADO runs statements synchronously; `cancellation` is false and a cancel request returns "not cancelled". Use `DBGW_Backend=oledb` for cancellable OLE DB access. | `windows_com.rs` |
+| A-35 | COM time precision | Decision | OLE DB TIME columns lose fractional seconds; ADO date/time values keep milliseconds only. 4D Time getters are second-resolution, so only `GetTextField` is affected. | — |
+| A-36 | ADO decimal precision | Decision (ADO behaviour kept) | ADO's `VT_DECIMAL` holds at most 28–29 significant digits; wider NUMERIC values lose trailing digits through ADO. OLE DB keeps every digit. | `windows_com.rs` |
 
 ## Open verification items
 

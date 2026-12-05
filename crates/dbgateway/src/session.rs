@@ -703,7 +703,6 @@ fn log_enabled_debug() -> bool {
 pub fn unavailable_reason(backend: &str) -> &'static str {
     match backend {
         "oledb" | "ado" if !cfg!(windows) => "the OLE DB and ADO backends exist only on Windows; use DBGW_Backend=odbc",
-        "oledb" | "ado" => "the OLE DB and ADO backends are not included in this gateway build",
         "odbc" => "the ODBC backend is disabled in the gateway configuration",
         _ => "unknown backend",
     }

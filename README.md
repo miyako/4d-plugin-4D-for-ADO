@@ -18,7 +18,7 @@ macOS.
 | ODBC backend | Done; tested with psqlODBC (Unicode) and SQLite ODBC (ASCII) — see [compatibility matrix](docs/compatibility-matrix.md) |
 | Client library (C ABI) | Done, tested |
 | 4D plugin (27 commands, constants, CMake on the pinned template) | Written; tested against a mock 4D runtime. **Not yet built or run in 4D** on macOS/Windows |
-| OLE DB and ADO backends (Windows) | **Not implemented** — requests report *backend unavailable* (1025) |
+| OLE DB and ADO backends (Windows) | Implemented (C++ COM bridge); tested in CI through the OLE DB provider for ODBC (MSDASQL) with psqlODBC only — see [compatibility matrix](docs/compatibility-matrix.md) |
 | Windows service integration, installers, signing | Not implemented; macOS launchd job provided |
 
 ## Repository

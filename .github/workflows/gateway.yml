@@ -109,6 +109,44 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # ADO and OLE DB backends end to end (legacy API -> gateway -> COM bridge
+  # -> provider) against PostgreSQL through the OLE DB provider for ODBC
+  # (MSDASQL) and psqlODBC.
+  windows-com-tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostgreSQL and psqlODBC
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # The runner image ships PostgreSQL as a disabled service (user postgres, password root).
+          $svc = Get-Service -Name 'postgresql*' | Select-Object -First 1
+          Set-Service -InputObject $svc -StartupType Manual
+          Start-Service -InputObject $svc
+          $env:PGPASSWORD = 'root'
+          & "$env:PGBIN\createdb.exe" -h 127.0.0.1 -U postgres -E UTF8 -T template0 --lc-collate=C --lc-ctype=C dbgw_test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installed = $false
+          foreach ($wait in 0, 15, 45, 90) {
+            if ($wait) { Write-Host "retrying psqlodbc install in $wait s"; Start-Sleep -Seconds $wait }
+            choco install psqlodbc --version 18.0.8 -y --no-progress
+            if ($LASTEXITCODE -eq 0) { $installed = $true; break }
+          }
+          if (-not $installed) { throw 'psqlodbc installation failed after 4 attempts' }
+          $driver = Get-ChildItem 'HKLM:\SOFTWARE\ODBC\ODBCINST.INI' | ForEach-Object PSChildName | Where-Object { $_ -like 'PostgreSQL Unicode*' } | Select-Object -First 1
+          if (-not $driver) { throw 'psqlODBC Unicode driver not registered' }
+          "DBGW_TEST_COM=Provider=MSDASQL;Driver={$driver};Server=127.0.0.1;Port=5432;Database=dbgw_test;Uid=postgres;Pwd=root" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Backend availability
+        shell: pwsh
+        run: |
+          cargo run --locked -p dbgateway -- info
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: ADO and OLE DB integration tests
+        run: cargo test --locked -p dbgw-integration --test windows_com -- --test-threads=1 --nocapture
+      - name: Gateway unit tests
+        run: cargo test --locked -p dbgateway
+
   # End to end inside 4D: build the plugin and the gateway, start PostgreSQL
   # and the gateway, and run the tool4d test project with test_integration
   # enabled (Resources/integration.json). Uses the psqlODBC Unicode driver.

@@ -12,5 +12,9 @@
   values, multi-cursor support for single-statement drivers).
 * Client library and 4D plugin with the 27 `DBGateway_*` commands and
   `DBGW_ERR_*` constants.
-* Not yet included: OLE DB and ADO backends, Windows service integration,
-  installers, signed releases.
+* OLE DB and ADO backends (Windows): a C++ COM bridge with one worker
+  thread per connection; OLE DB cancellation through `ICommand::Cancel`;
+  ADO cancellation reported as unsupported. `dbgateway info`,
+  `test-connection` and `query` cover all three backends.
+* Not yet included: Windows service integration, installers, signed
+  releases.

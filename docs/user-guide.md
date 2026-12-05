@@ -76,9 +76,14 @@ before the string reaches the driver:
 
 Misspelled `DBGW_` attributes are rejected with error 1009.
 
-**Note:** strings with `Provider=` (OLE DB/ADO style) select the ADO backend,
-which is not implemented yet. Use an ODBC driver and connection string, or add
-`DBGW_Backend=odbc` if the string is valid ODBC.
+**Backends:** strings with `Provider=` (OLE DB/ADO style) select the ADO
+backend; add `DBGW_Backend=oledb` to use the same string through OLE DB
+directly (which supports cancellation), or `DBGW_Backend=odbc` for an ODBC
+string. ADO and OLE DB exist only on a Windows gateway. Example:
+
+```4d
+$conn:=DBGateway_Connect(""; "Provider=MSOLEDBSQL;Server=db1;Database=sales;Integrated Security=SSPI;DBGW_Backend=oledb")
+```
 
 ## Parameters
 

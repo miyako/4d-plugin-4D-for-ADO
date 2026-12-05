@@ -68,11 +68,7 @@ pub struct Shared {
 impl Shared {
     pub fn new(cfg: Config) -> Result<Arc<Shared>, String> {
         let tls = crate::tls::server_config(&cfg.tls)?;
-        let backends = if cfg.odbc.enabled {
-            backend::registry(cfg.odbc.driver_manager.clone())
-        } else {
-            vec![]
-        };
+        let backends = backend::registry(cfg.odbc.enabled.then(|| cfg.odbc.driver_manager.clone()));
         let pool = Pool::new(cfg.pool.enabled, cfg.pool.max_idle_per_key, cfg.pool.idle_secs);
         Ok(Arc::new(Shared {
             cfg,

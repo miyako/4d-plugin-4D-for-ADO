@@ -53,6 +53,7 @@ when `plugin/DBGateway-test/Resources/integration.json` exists (see
 | §18.3 Parameters | `all_parameter_kinds`, `integer_parameter_range`, `tag_rules`, `injection_payload_is_bound_not_executed` | Pass |
 | §18.4 Binary | `large_blob_round_trip_deferred` (all 256 byte values, multi-MiB, chunked + deferred), `numeric_temporal_and_binary_types` | Pass |
 | §18.6 Network | `network.rs`: `gateway_unavailable`, `client_refuses_plaintext_to_remote_host`, `gateway_restart_invalidates_handles`, `token_authentication`, `tls_server_and_client_verification`, `mutual_tls`, `malformed_and_oversized_frames_are_rejected`, `idle_timeout_releases_session`, `concurrent_clients`, `cancel_running_query`, `graceful_shutdown_is_bounded`, `info_reports_backends` | Pass |
+| §5.2, §5.3 OLE DB and ADO | `windows_com.rs` (both backends): `types_round_trip`, `parameters_of_every_kind`, `errors_carry_provider_details`, `several_selections_at_once`, `bad_connection_reports_connect_error`, `command_timeout_applies`, `oledb_cancel_running_query`, `ado_reports_cancellation_unsupported`. Needs `DBGW_TEST_COM`. | CI: `windows-com-tests` (MSDASQL + psqlODBC) |
 | §15 Logs | `logging.rs`: `passwords_and_tokens_are_not_logged` | Pass |
 | §7 Plugin marshaling | `tests/plugin-harness` (every command through `PluginMain` with 4D parameter slots; Unicode mode with psqlODBC) | Pass (mock runtime) |
 | §7 Plugin in 4D | `plugin/DBGateway-test` (`test_offline`; `test_integration` only with `Resources/integration.json`) | CI: *Build and Test* workflow, tool4d on macOS and Windows |
@@ -62,7 +63,7 @@ when `plugin/DBGateway-test/Resources/integration.json` exists (see
 | Item | Needs |
 |---|---|
 | §18.5 backend matrix: SQL Server, Oracle, MySQL/MariaDB, Access, Excel/text via ODBC | Drivers and servers on Windows/macOS CI or lab machines |
-| OLE DB and ADO backends (§5.2, §5.3) | Implementation (Phase 4) and Windows |
+| OLE DB and ADO with other providers (SQL Server MSOLEDBSQL, ACE, Oracle) | Providers and servers on Windows lab machines |
 | §18.6 service start/stop/restart under Windows SCM and launchd | Packaging (Phase 6) |
 | §18.7 platform matrix: Windows x64, macOS arm64 and x86-64 (Rosetta), 4D 21 | CI runners with tool4d |
 | Long-running soak (memory, handle leaks over hours) | Dedicated job |

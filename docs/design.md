@@ -21,7 +21,7 @@ taken, in the [ambiguity register](ambiguity-register.md).
                  session ─► connection ─► cursor
                      │
                      ▼
-               backend: ODBC (Windows, macOS)  [OLE DB, ADO: Windows, not yet implemented]
+               backend: ODBC (Windows, macOS), OLE DB and ADO (Windows)
 ```
 
 | Crate / directory | Role |
@@ -141,25 +141,50 @@ are no placeholder backends.
   before a new statement runs.
 * Cancellation uses `SQLCancel` on the statement handle from the cancel thread.
 
-### OLE DB and ADO (Windows, Phase 4 — not implemented)
+### OLE DB and ADO (Windows)
 
-Planned as separate adapters in a C++ COM bridge (`native/windows-com-bridge`),
-linked into the Windows gateway behind the same traits. COM rules that design
-will follow:
+Separate adapters in a C++ COM bridge (`native/windows-com-bridge`), compiled
+by `crates/dbgateway/build.rs` with MSVC and linked into the Windows gateway.
+`dbgw_com.h` is the C contract; `crates/dbgateway/src/backend/com.rs` wraps it
+behind the same `Backend` / `Connection` / `Cursor` traits as ODBC.
 
-* Each gateway connection is owned by one thread for its whole life; that
-  thread calls `CoInitializeEx(COINIT_MULTITHREADED)` once (ADO objects are
-  apartment-neutral in the MTA; OLE DB providers vary and must be tested one by
-  one), and `CoUninitialize` after every interface it created is released.
-* No COM interface pointer crosses threads. The cancel path calls
-  `ICommand::Cancel` (OLE DB) or `Command.Cancel` (ADO) through an interface
-  marshaled for that purpose, or, where the provider does not support it,
-  reports cancellation as unsupported.
-* BSTR/VARIANT conversions go through the canonical value model; `VT_DECIMAL`
-  and `VT_CY` are converted to exact decimal text.
-* ADO keeps its own adapter (not a thin layer over OLE DB) because ADO adds
-  its own type coercions, cursor services and error collection that existing
-  4D for ADO users may depend on.
+* **Threads and apartments.** Every gateway connection owns one worker thread
+  (`Worker` in `common.cpp`) that initializes COM once and on which every
+  COM object of that connection is created, used and released. Gateway
+  threads hand work to it and wait. ADO classes are registered with the
+  *Apartment* threading model, so ADO workers are single-threaded
+  apartments; OLE DB workers join the multithreaded apartment. No interface
+  pointer crosses to another apartment.
+* **Cancellation.** OLE DB: the command being executed is published under a
+  mutex and `ICommand::Cancel` is called on it from the cancel thread (the
+  multithreaded apartment allows this). ADO: `Command.Cancel` only stops
+  asynchronous operations, and asynchronous execution does not report rows
+  affected, so ADO executes synchronously and reports
+  `capabilities.cancellation = false`; command timeouts still apply.
+* **ADO** uses `#import` of the system `msado15.dll` (path written by the
+  build script into `ado_import.h`): `Connection.Open`, `Command` with
+  `CreateParameter` (`adVarWChar`/`adLongVarWChar`, `adSmallInt`,
+  `adInteger`, `adDouble`, `adDBDate`, `adVarBinary`/`adLongVarBinary`),
+  server-side forward-only recordsets and the `Errors` collection
+  (description, SQLSTATE, native error). It is its own adapter, not a layer
+  over OLE DB, because ADO applies its own coercions and error collection.
+* **OLE DB** creates the data source through `IDataInitialize::GetDataSource`
+  (standard `Provider=...` strings, service components), sets
+  `DBPROP_INIT_TIMEOUT` and `DBPROP_COMMANDTIMEOUT`, declares parameter types
+  with `ICommandWithParameters::SetParameterInfo` and binds them through a
+  parameter accessor. Columns are fetched in ordinal order with one accessor
+  each: `DBTYPE_WSTR` (by reference) for text and exact decimals,
+  `DBTYPE_BYTES` (by reference) for binary, `DBDATE`/`DBTIME`/`DBTIMESTAMP`
+  structures, and `VARIANT` for numbers and booleans. Errors come from
+  `IErrorRecords` and `ISQLErrorInfo`.
+* **Values.** `VT_DECIMAL` and `VT_CY` become exact decimal text; text is
+  UTF-16 throughout and decoded strictly (unpaired surrogates → 1012).
+* **Cursors.** Both adapters report `multiple_active_cursors = false`; the
+  session materializes an open selection before another statement runs, as
+  for single-statement ODBC drivers.
+* **Reset before pooling.** OLE DB aborts any transaction through
+  `ITransaction::Abort`; ADO calls `RollbackTrans` and ignores the error when
+  none is active.
 
 ## 5. Parameter-tag scanner
 

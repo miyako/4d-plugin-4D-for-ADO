@@ -12,7 +12,8 @@ gateway; otherwise it is between the gateway and the database.
 | | 1008 | Token missing or wrong. Compare `dbgateway hash-token` of the client's token with `auth.token_sha256`. |
 | | 1026 | `server.max_clients` reached. |
 | Connect fails with database message | 1020 | Driver name, server, credentials. Reproduce with `dbgateway test-connection`. |
-| "backend unavailable" | 1025 | `Provider=` in the string selects ADO, which is not implemented yet; use ODBC (`DBGW_Backend=odbc`). On macOS: no ODBC driver manager found; install unixODBC or set `odbc.driver_manager`. |
+| "backend unavailable" | 1025 | On macOS, `Provider=` in the string selects ADO, which exists only on Windows; use an ODBC string or `DBGW_Backend=odbc`. On Windows, `dbgateway info` says whether ADO (`ADODB.Connection`) and OLE DB (service components) are registered. No ODBC driver manager found on macOS: install unixODBC or set `odbc.driver_manager`. |
+| ADO query cannot be cancelled | — | ADO runs statements synchronously; use `DBGW_CommandTimeout`, or `DBGW_Backend=oledb` with the same `Provider=` string to get cancellation. |
 | Unknown option | 1009 | A misspelled `DBGW_` attribute. |
 | Accented or Asian characters become `?` or garbage | — | The ODBC driver is ANSI-only or set to a non-Unicode mode. Use the driver's Unicode variant (e.g. "PostgreSQL Unicode", MySQL "Unicode Driver"). See the compatibility matrix. |
 | Driver fails to load on macOS | 1020 / 1019 | Architecture mismatch (arm64 gateway, x86-64 driver) or driver built for the other driver manager (iODBC vs unixODBC). |
