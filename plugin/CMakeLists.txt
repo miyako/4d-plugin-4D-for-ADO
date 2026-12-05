@@ -111,7 +111,7 @@ elseif(WIN32)
         RUNTIME_OUTPUT_DIRECTORY_DEBUG "${PLUGIN_OUT_DIR}"
         RUNTIME_OUTPUT_DIRECTORY_RELEASE "${PLUGIN_OUT_DIR}")
     target_link_libraries(${PLUGIN_NAME} PRIVATE "${CORE_LIB}"
-        kernel32 ntdll userenv ws2_32 dbghelp advapi32 crypt32 secur32 bcrypt ncrypt)
+        kernel32 ntdll userenv ws2_32 dbghelp advapi32 crypt32 secur32 bcrypt ncrypt synchronization)
     add_custom_command(TARGET ${PLUGIN_NAME} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory "${RESOURCE_OUT_DIR}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
