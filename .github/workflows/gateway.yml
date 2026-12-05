@@ -108,3 +108,102 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
+
+  # End to end inside 4D: build the plugin and the gateway, start PostgreSQL
+  # and the gateway, and run the tool4d test project with test_integration
+  # enabled (Resources/integration.json). Uses the psqlODBC Unicode driver.
+  tool4d-end-to-end:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+          - os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: PostgreSQL, ODBC and gateway (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          brew install postgresql@16 unixodbc psqlodbc
+          pg="$(brew --prefix postgresql@16)/bin"
+          data="$RUNNER_TEMP/pgdata"
+          "$pg/initdb" -D "$data" -U postgres --auth=trust -E UTF8 --locale=C
+          "$pg/pg_ctl" -D "$data" -l "$RUNNER_TEMP/pg.log" -o "-p 5432 -c listen_addresses=127.0.0.1" -w start
+          "$pg/createdb" -h 127.0.0.1 -U postgres dbgw_test
+          driver="$(brew --prefix psqlodbc)/lib/psqlodbcw.so"
+          test -f "$driver"
+          echo "DBGW_E2E_CONNSTR=Driver={$driver};Server=127.0.0.1;Port=5432;Database=dbgw_test;Uid=postgres" >> "$GITHUB_ENV"
+          cargo build --release --locked -p dbgateway
+          cat > "$RUNNER_TEMP/gw.toml" <<'CFG'
+          [server]
+          listen = ["127.0.0.1:19790"]
+          [log]
+          level = "debug"
+          CFG
+          nohup target/release/dbgateway serve --config "$RUNNER_TEMP/gw.toml" > "$RUNNER_TEMP/gateway.log" 2>&1 &
+          sleep 2
+          target/release/dbgateway info --config "$RUNNER_TEMP/gw.toml"
+      - name: PostgreSQL, ODBC and gateway (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # The runner image ships PostgreSQL as a disabled service (user postgres, password root).
+          $svc = Get-Service -Name 'postgresql*' | Select-Object -First 1
+          Set-Service -InputObject $svc -StartupType Manual
+          Start-Service -InputObject $svc
+          $env:PGPASSWORD = 'root'
+          & "$env:PGBIN\createdb.exe" -h 127.0.0.1 -U postgres -E UTF8 -T template0 --lc-collate=C --lc-ctype=C dbgw_test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          choco install psqlodbc -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $driver = Get-ChildItem 'HKLM:\SOFTWARE\ODBC\ODBCINST.INI' | ForEach-Object PSChildName | Where-Object { $_ -like 'PostgreSQL Unicode*' } | Select-Object -First 1
+          if (-not $driver) { throw 'psqlODBC Unicode driver not registered' }
+          "DBGW_E2E_CONNSTR=Driver={$driver};Server=127.0.0.1;Port=5432;Database=dbgw_test;Uid=postgres;Pwd=root" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          $env:RUSTFLAGS = '-C target-feature=+crt-static'
+          cargo build --release --locked -p dbgateway
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "[server]`nlisten = [`"127.0.0.1:19790`"]`n[log]`nlevel = `"debug`"`n" | Out-File -Encoding ascii "$env:RUNNER_TEMP\gw.toml"
+          Start-Process -FilePath target\release\dbgateway.exe -ArgumentList 'serve','--config',"$env:RUNNER_TEMP\gw.toml" `
+            -RedirectStandardError "$env:RUNNER_TEMP\gateway.log" -RedirectStandardOutput "$env:RUNNER_TEMP\gateway.out" -WindowStyle Hidden
+          Start-Sleep -Seconds 2
+          target\release\dbgateway.exe info --config "$env:RUNNER_TEMP\gw.toml"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Gateway reaches the database
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$DBGW_E2E_CONNSTR" | target/release/dbgateway query - "SELECT current_setting('server_encoding'), 'é😀'"
+      - name: Build plugin (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cmake -S plugin -B plugin/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build plugin/build --config Release --parallel
+      - name: Build plugin (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cmake -S plugin -B plugin/build -A x64
+          cmake --build plugin/build --config Release --parallel
+      - name: Enable test_integration
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os
+          cfg = {"host": "127.0.0.1:19790", "connstr": os.environ["DBGW_E2E_CONNSTR"],
+                 "blobType": "BYTEA", "dateType": "DATE"}
+          with open("plugin/DBGateway-test/Resources/integration.json", "w", encoding="utf-8") as f:
+              json.dump(cfg, f)
+          PY
+      - name: tool4d with gateway
+        uses: ./.github/actions/tool4d-test
+        with:
+          project: plugin/DBGateway-test/Project/DBGateway.4DProject
+          startup_method: test_all
+      - name: Gateway log
+        if: always()
+        shell: bash
+        run: cat "$RUNNER_TEMP/gateway.log" || true
