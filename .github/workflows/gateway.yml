@@ -30,6 +30,8 @@ jobs:
         run: python3 scripts/third_party_notices.py --check
       - name: Windows package tests
         run: python3 -m unittest discover -s scripts/tests -p test_gateway_windows.py -v
+      - name: Windows signing callers match what the signer accepts
+        run: python3 -m unittest discover -s scripts/tests -p test_signing_contract.py -v
 
   linux-tests:
     runs-on: ubuntu-latest

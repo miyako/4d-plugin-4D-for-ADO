@@ -27,6 +27,10 @@
   service scripts and a reproducible manifest, and a signed Inno Setup
   installer, both produced by consumer-owned workflows through the central
   signer.
+* The two Windows signing callers are checked offline against what the central
+  signer accepts — pinned full commit, `workflow_dispatch` only, the artifact
+  name it derives from the run, the exact approved file, and an OIDC token — so
+  a mistake fails in CI instead of on the owner's first live dispatch.
 * Not yet included: the gateway package and installer workflows stay inert
   until the central policy enrolls their callers and their repository
   variables are set.
