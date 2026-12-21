@@ -5,7 +5,9 @@ use dbgw_integration::*;
 #[test]
 fn passwords_and_tokens_are_not_logged() {
     let log = scratch_dir().join(format!("log{}.jsonl", proc_id()));
-    dbgateway::log::init(dbgateway::log::Level::Debug, Some(log.to_str().unwrap())).unwrap();
+    // Rotation off: the whole session must land in the one file this test reads.
+    dbgateway::log::init(dbgateway::log::Level::Debug, Some(log.to_str().unwrap()), 0)
+        .unwrap();
     let (_h, host) = start(&format!(
         "[auth]\nmode=\"token\"\nfailure_delay_ms=1\ntoken_sha256=[\"{}\"]\n[log]\nlevel=\"debug\"",
         dbgateway::auth::hash_token("tok-SECRET-123456")
