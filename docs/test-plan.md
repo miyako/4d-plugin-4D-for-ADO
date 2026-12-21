@@ -58,6 +58,7 @@ when `plugin/DBGateway-test/Resources/integration.json` exists (see
 | §7 Plugin marshaling | `tests/plugin-harness` (every command through `PluginMain` with 4D parameter slots; Unicode mode with psqlODBC) | Pass (mock runtime) |
 | §7 Plugin in 4D | `plugin/DBGateway-test` (`test_offline`; `test_integration` only with `Resources/integration.json`) | CI: *Build and Test* workflow, tool4d on macOS and Windows |
 | §18.6 Windows service | `windows-service` job in `gateway.yml`: relative and missing configuration refused, absent service refused by `query`, install, listen, stop, start, install over the existing service (update path), log file written, uninstall | CI: `windows-service` (windows-latest) |
+| §18.6 Package contract | `scripts/tests/test_gateway_windows.py`: evidence binding (run, attempt, commit, caller workflow, digests, signature block), the recorded real signer output from run 50761797035, reproducible ZIP, manifest self-check, rehearsal archives that `verify-package` refuses | CI: `pipeline-drift` |
 | §18.6 Installer | `Windows gateway installer`: silent install with `/TASKS=service`, service listening, installed binary identical to the packaged one, silent uninstall, service gone. Without the signer, the same workflow compiles the installer and checks the file layout with the service task off | CI: `Windows gateway installer` (windows-latest) |
 
 ## Pending coverage

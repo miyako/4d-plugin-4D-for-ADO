@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import gateway_windows
 
 ROOT = Path(__file__).resolve().parents[2]
+DATA = Path(__file__).resolve().parent / "data"
 COMMIT = "a" * 40
 WORKFLOW_REF = ("miyako/4d-plugin-4D-for-ADO/.github/workflows/"
                 "gateway-windows.yml@refs/heads/main")
@@ -73,6 +74,65 @@ def evidence(original, signed, **source_overrides):
             },
         }],
     }
+
+
+class RecordedSignerEvidenceTests(unittest.TestCase):
+    """The signer's own output, captured from release run 50761797035.
+
+    The fixture keeps every field the central signer emits, including the ones
+    the verifier does not read, so a change in what the signer writes shows up
+    here instead of in the first signed release run.
+    """
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        recorded = json.loads((DATA / "signer-evidence.json").read_text(encoding="utf-8"))
+        self.unsigned = Path(self.directory.name) / "dbgateway.exe"
+        self.unsigned.write_bytes(make_pe(b"unsigned"))
+        self.signed = Path(self.directory.name) / "signed.exe"
+        self.signed.write_bytes(make_pe(b"signed"))
+        entry = recorded["files"][0]
+        entry["path"] = "dbgateway.exe"
+        entry["signature"]["path"] = "dbgateway.exe"
+        entry["original_sha256"] = digest(self.unsigned.read_bytes())
+        entry["signed_sha256"] = digest(self.signed.read_bytes())
+        self.recorded = recorded
+        self.evidence = recorded
+
+    def test_verifies_the_signers_own_evidence(self):
+        source = self.recorded["source"]
+        entry = gateway_windows.verify_evidence(
+            self.recorded, unsigned=self.unsigned, repository=source["repository"],
+            run_id=source["run_id"], run_attempt=source["run_attempt"],
+            commit=source["commit"], workflow_ref=source["workflow_ref"])
+        self.assertTrue(entry["signature"]["timestamped"])
+        self.assertIn("株式会社", entry["signature"]["subject"])
+
+    def test_the_fixture_keeps_the_whole_signer_contract(self):
+        self.assertEqual(set(self.recorded), {"schema_version", "source", "files"})
+        self.assertEqual(set(self.recorded["source"]), {
+            "repository", "repository_id", "owner_id", "workflow_ref",
+            "service_workflow_ref", "ref", "event", "commit", "run_id",
+            "run_attempt", "artifact_id", "artifact_sha256", "policy_ref",
+            "policy_sha"})
+        signature = self.recorded["files"][0]["signature"]
+        self.assertEqual(set(signature), {
+            "path", "valid", "subject", "profile_eku", "signer_thumbprint",
+            "signer_root_sha256", "timestamped", "timestamp_subject",
+            "timestamp_root_sha256"})
+        self.assertTrue(signature["valid"])
+        self.assertTrue(signature["timestamped"])
+
+    def test_refuses_recorded_evidence_from_another_caller(self):
+        source = self.recorded["source"]
+        with self.assertRaises(gateway_windows.PackageError):
+            gateway_windows.verify_evidence(
+                self.recorded, unsigned=self.unsigned, repository=source["repository"],
+                run_id=source["run_id"], run_attempt=source["run_attempt"],
+                commit=source["commit"],
+                workflow_ref=source["workflow_ref"].replace(
+                    "release.yml", "gateway-windows.yml"))
 
 
 class EvidenceTests(unittest.TestCase):
