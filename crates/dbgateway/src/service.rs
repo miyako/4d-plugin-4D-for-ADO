@@ -351,6 +351,20 @@ mod platform {
         service
             .delete()
             .map_err(|e| format!("cannot delete service '{}': {}", name, e))?;
+        // DeleteService only marks the entry, and the SCM drops it when the last
+        // handle closes, so release ours and wait instead of letting a caller see
+        // a service that is already gone.
+        drop(service);
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            match manager.open_service(OsStr::new(name), ServiceAccess::QUERY_STATUS) {
+                Ok(_) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(250))
+                }
+                Ok(_) => return Err(format!("service '{}' survived deletion", name)),
+                Err(_) => break,
+            }
+        }
         println!("removed service '{}'", name);
         Ok(())
     }
