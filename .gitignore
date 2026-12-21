@@ -18,6 +18,7 @@ plugin/DBGateway-test/Logs/
 /.release-package/
 /.signed-distribution/
 /.signed-extracted/
+/.central-signing/
 /.publish-extracted/
 /.draft-upload-check/
 /.draft-extracted/

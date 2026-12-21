@@ -2,7 +2,8 @@
   "build_dir": "plugin/build",
   "bundle_identifier": "com.4d.DBGateway",
   "consumer_workflows": [
-    "gateway.yml"
+    "gateway.yml",
+    "pages.yml"
   ],
   "dependencies": {
     "allowed_licenses": [
