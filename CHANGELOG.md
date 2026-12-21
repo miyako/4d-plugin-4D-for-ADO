@@ -44,4 +44,7 @@
 * The log file rotates at `log.max_bytes` (16 MiB by default) and keeps one
   previous generation, so an unattended gateway cannot fill the disk; `0` keeps
   a single unbounded file for an external collector.
+* `service start` prints the last lines of the configured log file when the
+  service does not reach running, and the guide no longer claims the gateway
+  writes to the Windows event log — it does not.
 

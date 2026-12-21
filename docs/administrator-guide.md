@@ -88,7 +88,9 @@ Options: `--name` (service name, default `dbgateway`), `--display-name`,
 `--account "NT AUTHORITY\LocalService"` needs no password), `--manual` for a
 manual start type, `--no-start` to install without starting.
 
-`service run` reports start, running and stop transitions to the SCM and shuts
+When a service does not reach running, `service start` adds the last lines of the
+configured log file to its error, because a service has no console to explain
+itself. `service run` reports start, running and stop transitions to the SCM and shuts
 down gracefully on a stop or shutdown control, bounded by
 `server.shutdown_grace_secs`. `service install` also arms SCM recovery, which is
 off by default on Windows: an unexpected stop — a crash or an error exit — is

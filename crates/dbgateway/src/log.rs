@@ -176,6 +176,34 @@ pub fn timestamp() -> String {
     )
 }
 
+/// The last `lines` lines of a file, read from the end so a large log is not
+/// loaded just to show a handful of lines. Best effort: no file, no lines.
+pub fn tail(path: &Path, lines: usize) -> Vec<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    const WINDOW: u64 = 8 * 1024;
+    let mut file = match std::fs::File::open(path) {
+        Ok(file) => file,
+        Err(_) => return Vec::new(),
+    };
+    let size = file.metadata().map(|m| m.len()).unwrap_or(0);
+    let start = size.saturating_sub(WINDOW);
+    if file.seek(SeekFrom::Start(start)).is_err() {
+        return Vec::new();
+    }
+    let mut buffer = Vec::new();
+    if file.take(WINDOW).read_to_end(&mut buffer).is_err() {
+        return Vec::new();
+    }
+    let text = String::from_utf8_lossy(&buffer);
+    let mut collected: Vec<String> = text.lines().map(|line| line.to_string()).collect();
+    // A window that starts mid-line leaves a partial first line; drop it.
+    if start > 0 && !collected.is_empty() {
+        collected.remove(0);
+    }
+    let skip = collected.len().saturating_sub(lines);
+    collected.split_off(skip)
+}
+
 pub fn log(level: Level, msg: &str, fields: &[(&str, serde_json::Value)]) {
     if !enabled(level) {
         return;
@@ -322,6 +350,35 @@ mod tests {
         sink.write_line("second").unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert_eq!(text, "first\nsecond\n");
+    }
+
+    #[test]
+    fn tail_returns_the_last_lines() {
+        let dir = TempDir::new("tail");
+        let path = dir.join("gateway.log");
+        let mut sink = FileSink::open(&path, 0).unwrap();
+        for n in 0..50 {
+            sink.write_line(&format!("line {}", n)).unwrap();
+        }
+        let lines = tail(&path, 3);
+        assert_eq!(lines, vec!["line 47", "line 48", "line 49"]);
+        assert_eq!(tail(&path, 100).len(), 50);
+        assert!(tail(&dir.join("missing.log"), 3).is_empty());
+    }
+
+    #[test]
+    fn tail_survives_a_large_file() {
+        let dir = TempDir::new("tail-large");
+        let path = dir.join("gateway.log");
+        let mut sink = FileSink::open(&path, 0).unwrap();
+        for n in 0..2_000 {
+            sink.write_line(&format!("{{\"n\":{},\"pad\":\"{}\"}}", n, "x".repeat(40)))
+                .unwrap();
+        }
+        let lines = tail(&path, 2);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[1].contains("\"n\":1999"), "{}", lines[1]);
+        assert!(lines[0].starts_with('{'), "no partial line: {}", lines[0]);
     }
 
     #[test]

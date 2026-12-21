@@ -199,6 +199,38 @@ pub fn run_cli(args: &[String]) -> Result<(), String> {
     platform::run(verb, &install, &service)
 }
 
+/// The `--config` value of a service command line, which the SCM stores as one
+/// string: `"C:\\path\\dbgateway.exe" service run --config "C:\\path\\dbgateway.toml"`.
+pub fn config_argument(command_line: &str) -> Option<std::path::PathBuf> {
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let mut quoted = false;
+    for c in command_line.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            ' ' | '\t' if !quoted => {
+                if !current.is_empty() {
+                    tokens.push(std::mem::take(&mut current));
+                }
+            }
+            _ => current.push(c),
+        }
+    }
+    if !current.is_empty() {
+        tokens.push(current);
+    }
+    let mut tokens = tokens.into_iter();
+    while let Some(token) = tokens.next() {
+        if token == "--config" {
+            return tokens.next().map(std::path::PathBuf::from);
+        }
+        if let Some(value) = token.strip_prefix("--config=") {
+            return Some(std::path::PathBuf::from(value));
+        }
+    }
+    None
+}
+
 #[cfg(windows)]
 mod platform {
     use super::{InstallOptions, ServiceOptions, Verb};
@@ -414,6 +446,31 @@ mod platform {
         Ok(())
     }
 
+    /// Why a service did not start lives in its log file, which a service has
+    /// instead of a console. Point at it rather than leaving the operator with
+    /// an SCM error code.
+    fn start_diagnosis(service: &Service) -> String {
+        let path = service
+            .query_config()
+            .ok()
+            .and_then(|config| super::config_argument(&config.executable_path.to_string_lossy()))
+            .and_then(|path| crate::config::Config::load(&path).ok())
+            .and_then(|config| config.log.file);
+        let Some(path) = path else {
+            return String::new();
+        };
+        let lines = log::tail(std::path::Path::new(&path), 10);
+        if lines.is_empty() {
+            return format!("\n  the service log {} is empty", path);
+        }
+        let mut report = format!("\n  last lines of the service log {}:", path);
+        for line in lines {
+            report.push_str("\n    ");
+            report.push_str(&line);
+        }
+        report
+    }
+
     fn start_service(name: &str) -> Result<(), String> {
         let manager = manager(ServiceManagerAccess::CONNECT)?;
         let service = manager
@@ -432,13 +489,15 @@ mod platform {
         service
             .start::<&OsStr>(&[])
             .map_err(|e| format!("cannot start service '{}': {}", name, e))?;
-        wait_for(
+        if let Err(error) = wait_for(
             &service,
             name,
             ServiceState::Running,
             "start",
             status.checkpoint,
-        )?;
+        ) {
+            return Err(format!("{}{}", error, start_diagnosis(&service)));
+        }
         println!("service '{}' is running", name);
         Ok(())
     }
@@ -718,6 +777,24 @@ mod platform {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn finds_the_configuration_in_a_service_command_line() {
+        let line = "\"C:\\Program Files\\DBGateway\\dbgateway.exe\" service run \
+                    --config \"C:\\ProgramData\\DBGateway\\dbgateway.toml\"";
+        assert_eq!(
+            config_argument(line),
+            Some(PathBuf::from("C:\\ProgramData\\DBGateway\\dbgateway.toml"))
+        );
+        assert_eq!(
+            config_argument("dbgateway.exe service run --config=/etc/dbgw.toml"),
+            Some(PathBuf::from("/etc/dbgw.toml"))
+        );
+        assert_eq!(config_argument("dbgateway.exe service run"), None);
+        assert_eq!(config_argument(""), None);
+        // A flag that only starts with the same letters is not the flag.
+        assert_eq!(config_argument("dbgateway.exe --config-file x"), None);
+    }
 
     fn config_file(dir: &std::path::Path) -> PathBuf {
         let path = dir.join("dbgateway.toml");
