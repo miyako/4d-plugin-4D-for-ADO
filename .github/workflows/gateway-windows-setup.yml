@@ -356,13 +356,15 @@ jobs:
           python3 - "$VERSION" "$GITHUB_SHA" <<'PY'
           import json, sys
           from pathlib import Path
+          version, commit = sys.argv[1], sys.argv[2]
+          asset = f"DBGateway-{version}-windows-x64-setup.exe"
           evidence = json.loads(Path("signed/evidence.json").read_text())
-          entry = evidence["files"][0]
-          assert entry["path"] == "DBGateway-setup.exe", entry["path"]
-          assert evidence["source"]["commit"] == sys.argv[2], "evidence commit differs"
-          digest = Path("dist/" + sys.argv[1] + "-windows-x64-setup.exe.sha256").read_text().strip()
-          assert digest == entry["signed_sha256"], "published digest is not the signed digest"
-          print("signed digest confirmed:", digest)
+          entries = [f for f in evidence["files"] if f["path"] == "DBGateway-setup.exe"]
+          assert len(entries) == 1, [f["path"] for f in evidence["files"]]
+          assert evidence["source"]["commit"] == commit, "evidence commit differs"
+          digest = Path(f"dist/{asset}.sha256").read_text().strip()
+          assert digest == entries[0]["signed_sha256"], "published digest is not the signed digest"
+          print(f"published {asset} sha256={digest}")
           PY
           gh release upload "v$VERSION" "dist/$asset" "dist/$asset.sha256" --repo "$GITHUB_REPOSITORY"
           gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets \
