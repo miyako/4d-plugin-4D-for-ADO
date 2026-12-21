@@ -133,6 +133,14 @@ owner binds the two Flexible FIC identities and sets
 `GATEWAY_SIGNING_WORKFLOW_SHA` and `GATEWAY_SETUP_SIGNING_WORKFLOW_SHA` to the
 pinned signer revision; both workflows refuse to sign until then.
 
+Two details matter when activating a repository. The signer reads
+`policy/signing-policy.json` from its own default branch on every run, so this
+repository has to appear there (with a `caller_file_sets` entry per additional
+caller workflow) before any signature can succeed, while the calling workflows
+pin only the reusable workflow revision. A caller workflow that the policy does
+not name is refused before any Azure call, so a missing policy entry shows up as
+a fast, explicit failure rather than a wrong signature.
+
 Both workflows can be dispatched with `sign = false` to rehearse on a branch
 without the signer. The package run then stops after its build and uploads an
 unsigned `dbgateway.exe`; the installer run takes that newest executable,
