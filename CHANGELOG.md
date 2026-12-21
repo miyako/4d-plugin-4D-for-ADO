@@ -19,4 +19,14 @@
 * Signed release pipeline: the Windows `DBGateway.4DX` is signed by the
   central `miyako/4d-windows-signing` workflow and re-verified before
   publication; macOS payloads are Developer ID signed and notarized.
-* Not yet included: Windows service integration and installers.
+* Windows service integration: `dbgateway service install|start|stop|query|
+  uninstall` registers the gateway with the Service Control Manager, and
+  `service run` is the SCM entry point with graceful shutdown on stop and
+  shutdown controls.
+* Windows packaging: a signed `dbgateway-<version>-windows-x64.zip` with
+  service scripts and a reproducible manifest, and a signed Inno Setup
+  installer, both produced by consumer-owned workflows through the central
+  signer.
+* Not yet included: the gateway package and installer workflows stay inert
+  until the central policy enrolls their callers and their repository
+  variables are set.

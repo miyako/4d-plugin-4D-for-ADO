@@ -28,6 +28,8 @@ jobs:
             --config .github/plugin-pipeline.json --output "$PWD" --check
       - name: Third-party notices are current
         run: python3 scripts/third_party_notices.py --check
+      - name: Windows package tests
+        run: python3 -m unittest discover -s scripts/tests -p test_gateway_windows.py -v
 
   linux-tests:
     runs-on: ubuntu-latest
@@ -108,6 +110,77 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
+
+  # Native Service Control Manager integration. The service commands register,
+  # start, serve, restart and remove the gateway on a real Windows runner, which
+  # is the only place the SCM code path runs.
+  windows-service:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the gateway
+        shell: pwsh
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release --locked -p dbgateway
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Service commands
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Fail($message) { throw $message }
+          $exe = (Resolve-Path target/release/dbgateway.exe).Path
+          $dir = Join-Path $env:RUNNER_TEMP 'service'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          $config = Join-Path $dir 'dbgateway.toml'
+          $log = Join-Path $dir 'gateway.log'
+          $port = 19791
+          @"
+          [server]
+          listen = ["127.0.0.1:$port"]
+
+          [log]
+          level = "debug"
+          file = '$log'
+          "@ | Set-Content -LiteralPath $config -Encoding ascii
+          $name = "dbgateway-ci-$env:GITHUB_RUN_ID"
+
+          & $exe check-config --config $config
+          if ($LASTEXITCODE -ne 0) { Fail 'check-config failed' }
+
+          Push-Location $dir
+          & $exe service install --config dbgateway.toml --name $name 2>$null
+          $relative = $LASTEXITCODE
+          Pop-Location
+          if ($relative -eq 0) { Fail 'install accepted a relative configuration path' }
+          & $exe service install --config (Join-Path $dir 'missing.toml') --name $name 2>$null
+          if ($LASTEXITCODE -eq 0) { Fail 'install accepted a missing configuration' }
+          & $exe service query --name "dbgateway-absent-$env:GITHUB_RUN_ID" 2>$null
+          if ($LASTEXITCODE -eq 0) { Fail 'query succeeded for a service that does not exist' }
+
+          try {
+            & $exe service install --config $config --name $name --display-name 'DBGateway CI' --description 'DBGateway service integration test'
+            if ($LASTEXITCODE -ne 0) { Fail 'install failed' }
+            (Get-Service -Name $name).Status | Out-String | Write-Host
+            & $exe service query --name $name
+            if ($LASTEXITCODE -ne 0) { Fail 'query failed' }
+            python3 -c "import socket; socket.create_connection(('127.0.0.1', $port), 30).close(); print('gateway listening')"
+            if ($LASTEXITCODE -ne 0) { Fail 'the service is not listening' }
+            & $exe service stop --name $name
+            if ($LASTEXITCODE -ne 0) { Fail 'stop failed' }
+            if ((Get-Service -Name $name).Status -ne 'Stopped') { Fail 'the service did not stop' }
+            & $exe service start --name $name
+            if ($LASTEXITCODE -ne 0) { Fail 'restart failed' }
+            python3 -c "import socket; socket.create_connection(('127.0.0.1', $port), 30).close(); print('gateway listening after restart')"
+            if ($LASTEXITCODE -ne 0) { Fail 'the restarted service is not listening' }
+            if (-not (Test-Path -LiteralPath $log)) { Fail 'the service did not write its log file' }
+            Get-Content -LiteralPath $log -Tail 5
+          } finally {
+            & $exe service uninstall --name $name
+            sc.exe delete $name 2>$null | Out-Null
+          }
+          if (Get-Service -Name $name -ErrorAction SilentlyContinue) { Fail 'the service survived uninstall' }
 
   # ADO and OLE DB backends end to end (legacy API -> gateway -> COM bridge
   # -> provider) against PostgreSQL through the OLE DB provider for ODBC

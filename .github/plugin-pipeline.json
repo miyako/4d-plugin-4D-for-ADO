@@ -2,6 +2,8 @@
   "build_dir": "plugin/build",
   "bundle_identifier": "com.4d.DBGateway",
   "consumer_workflows": [
+    "gateway-windows-setup.yml",
+    "gateway-windows.yml",
     "gateway.yml",
     "pages.yml",
     "windows-signing-canary.yml",

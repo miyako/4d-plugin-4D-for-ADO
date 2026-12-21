@@ -296,3 +296,9 @@ quick calls without yielding). The worker never calls the 4D runtime; only the
 * Shutdown (Ctrl-C, SIGTERM, service stop): listeners close, running requests
   get `server.shutdown_grace_secs` to finish, then sessions are closed and all
   database connections released.
+* Service managers are thin adapters over that shutdown path: macOS uses the
+  launchd job in `packaging/macos`, and on Windows `dbgateway service install`
+  registers the executable with the Service Control Manager, whose `service
+  run` entry point reports start, running and stop states and turns a stop or
+  shutdown control into the same graceful shutdown. Nothing in the server
+  depends on either adapter.

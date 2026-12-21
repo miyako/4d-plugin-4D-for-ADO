@@ -21,6 +21,7 @@ USAGE:
     dbgateway query [--config FILE] CONNSTR|- SQL
                                              Run a query locally and print up to 20 rows
     dbgateway hash-token                     Read a token on standard input, print its SHA-256 for auth.token_sha256
+    dbgateway service VERB [options]         Windows service control (install, uninstall, start, stop, query)
     dbgateway version
 
 A CONNSTR of '-' is read from standard input so that passwords stay out of
@@ -191,6 +192,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
             println!("{}", dbgateway::auth::hash_token(t));
             Ok(())
         }
+        "service" => dbgateway::service::run_cli(&args[1..]),
         "version" | "--version" | "-V" => {
             println!("dbgateway {}", env!("CARGO_PKG_VERSION"));
             Ok(())

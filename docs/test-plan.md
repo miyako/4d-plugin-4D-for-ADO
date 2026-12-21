@@ -64,7 +64,8 @@ when `plugin/DBGateway-test/Resources/integration.json` exists (see
 |---|---|
 | §18.5 backend matrix: SQL Server, Oracle, MySQL/MariaDB, Access, Excel/text via ODBC | Drivers and servers on Windows/macOS CI or lab machines |
 | OLE DB and ADO with other providers (SQL Server MSOLEDBSQL, ACE, Oracle) | Providers and servers on Windows lab machines |
-| §18.6 service start/stop/restart under Windows SCM and launchd | Packaging (Phase 6) |
+| §18.6 service start/stop/restart under Windows SCM | Covered by the `windows-service` job in `.github/workflows/gateway.yml` and by the signed-service check in `gateway-windows.yml` |
+| §18.6 launchd restart behaviour on macOS | A macOS runner with `launchctl` privileges |
 | §18.7 platform matrix: Windows x64, macOS arm64 and x86-64 (Rosetta), 4D 21 | CI runners with tool4d |
 | Long-running soak (memory, handle leaks over hours) | Dedicated job |
 | Open items O-1 … O-5 of the ambiguity register | tool4d |

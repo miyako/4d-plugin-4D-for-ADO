@@ -59,14 +59,84 @@ Stop with `sudo launchctl bootout system/com.4d.dbgateway`. The gateway
 handles SIGTERM with a graceful shutdown bounded by
 `server.shutdown_grace_secs`.
 
-### Windows
+### Windows (Service Control Manager)
 
-Native Windows service support (Service Control Manager integration) is
-**not implemented yet** (specification §3.3, Phase 6). Until it is, run
-`dbgateway.exe serve --config ...` from a scheduled task that starts at boot
-or under a service wrapper of your choice, under a dedicated low-privilege
-account. The gateway stops gracefully on Ctrl-C / Ctrl-Break and console
-close.
+The gateway is its own service installer; nothing else has to be installed.
+`dbgateway.exe service` registers it with the Service Control Manager (SCM),
+which starts it at boot and restarts it with the machine:
+
+```
+dbgateway.exe service install --config C:\ProgramData\DBGateway\dbgateway.toml
+dbgateway.exe service query
+dbgateway.exe service stop
+dbgateway.exe service start
+dbgateway.exe service uninstall
+```
+
+Run these from an elevated prompt. `install` requires an **absolute**
+configuration path and validates it before registering anything: the SCM starts
+a service in a system working directory, so a relative path would silently fall
+back to defaults at boot. The path is stored in the service command line along
+with `service run`, the entry point the SCM starts:
+
+```
+dbgateway.exe service run --config C:\ProgramData\DBGateway\dbgateway.toml
+```
+
+Options: `--name` (service name, default `dbgateway`), `--display-name`,
+`--description`, `--account` with `--password` (default `LocalSystem`;
+`--account "NT AUTHORITY\LocalService"` needs no password), `--manual` for a
+manual start type, `--no-start` to install without starting.
+
+`service run` reports start, running and stop transitions to the SCM and shuts
+down gracefully on a stop or shutdown control, bounded by
+`server.shutdown_grace_secs`. Because a service has no console, set
+`[log] file` in the configuration:
+
+```toml
+[log]
+level = "info"
+file = "C:\\ProgramData\\DBGateway\\dbgateway.log"
+```
+
+#### From the release package
+
+The release assets include `dbgateway-<version>-windows-x64.zip`, whose
+`install-service.ps1` runs the steps above from an elevated PowerShell prompt in
+the extracted folder:
+
+```powershell
+.\install-service.ps1
+```
+
+The script verifies the Authenticode signature of `dbgateway.exe`, generates
+`%ProgramData%\DBGateway\dbgateway.toml` with a random client token on first
+install (or copies the configuration next to the script if there is one),
+registers the service, starts it and prints the token. Pass `-Config`, `-Name`,
+`-Account`, `-Password`, `-Manual` or `-NoStart` to override the defaults;
+remove it with `.\uninstall-service.ps1` (add `-RemoveData` to delete the
+configuration and logs as well). If PowerShell refuses the downloaded script
+with "not digitally signed", clear the download mark first with
+`Get-ChildItem | Unblock-File`.
+
+The same release carries `DBGateway-<version>-windows-x64-setup.exe`, an Inno
+Setup installer that installs those files under `Program Files\DBGateway` and
+can register the service during setup (`/TASKS=service` when silent). Both
+artifacts are Authenticode-signed by the central signer, and the ZIP records the
+signing run, policy revision and signature subject in `PACKAGE.json`.
+
+The Windows gateway package is built and signed by consumer-owned workflows that
+are not part of the managed release pipeline: "Windows gateway package" produces
+the ZIP from `dbgateway.exe`, and "Windows gateway installer" builds, tests and
+signs the setup from that published ZIP. Signing stays off until the repository
+owner binds the two Flexible FIC identities and sets
+`GATEWAY_SIGNING_WORKFLOW_SHA` and `GATEWAY_SETUP_SIGNING_WORKFLOW_SHA` to the
+pinned signer revision; both workflows refuse to sign until then.
+
+Upgrading: `service uninstall`, replace `dbgateway.exe`, then `service install`
+with the same configuration file. The configuration and logs in
+`%ProgramData%\DBGateway` are left alone, and a stop waits for in-flight
+requests, so a restart does not cut a running query.
 
 ## 3. Local and remote mode
 

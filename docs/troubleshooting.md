@@ -22,6 +22,10 @@ gateway; otherwise it is between the gateway and the database.
 | Large values fail | 1017 | `limits.max_blob_bytes`, `max_cell_bytes`, `max_buffered_bytes`. |
 | `%1` not replaced | 1015 / 1016 | Parameters are cleared after each successful statement; add them again. `%01` and `%0` are invalid. |
 | Getter returns nothing | 1010 | Call `DBGateway_NextRow` before the first getter. |
+| Windows: the service starts and stops again at once | — | `dbgateway.exe service query` shows the state; the gateway's own start error is in the log file named by `[log] file` and in the Windows event log. Run `dbgateway.exe service run --config <file>` from a console to see it directly. |
+| Windows: `service install` refuses the configuration | — | The path must be absolute (the SCM starts the service in `C:\Windows\System32`) and must pass `dbgateway.exe check-config`. |
+| Windows: clients cannot connect to the service | 1003 | The service account may lack access to the ODBC driver or to files the connection string names; try `-Account` with a dedicated account and check the log. |
+| Windows: two services fight over port 19790 | 1026 | Only one gateway can own a port: `server.listen` must be unique per service instance. |
 
 Gateway log lines are JSON with `session`, `conn` and `code` fields; raise
 `log.level` to `debug` to see each request.

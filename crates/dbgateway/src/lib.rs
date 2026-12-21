@@ -6,6 +6,7 @@ pub mod config;
 pub mod log;
 pub mod pool;
 pub mod server;
+pub mod service;
 pub mod session;
 pub mod tls;
 

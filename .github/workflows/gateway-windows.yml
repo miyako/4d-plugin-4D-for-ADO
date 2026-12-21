@@ -1,0 +1,286 @@
+name: Windows gateway package
+
+# Consumer-owned workflow (declared in .github/plugin-pipeline.json). Builds the
+# gateway for Windows x64, has the central signer sign dbgateway.exe, checks both
+# the Authenticode signature and the signing evidence, then publishes
+# dbgateway-<VERSION>-windows-x64.zip next to the plugin on the v<VERSION>
+# release. The managed release workflow only signs the plugin (DBGateway.4DX), so
+# the service executable needs its own caller.
+#
+# Signing is inert until the repository owner activates it: the central signer
+# binds a repository-specific Flexible FIC to the exact signer revision below, and
+# this workflow refuses to sign unless vars.GATEWAY_SIGNING_WORKFLOW_SHA holds
+# that revision. See "Windows gateway package" in docs/administrator-guide.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign dbgateway.exe and publish the Windows package
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gateway-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          submodules: recursive
+          fetch-depth: 0
+      - name: Verify pipeline ownership
+        run: python3 scripts/check_pipeline.py
+      - name: Only an explicit default-branch dispatch may sign and publish
+        if: inputs.sign
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]
+          [ "$DEFAULT_BRANCH" = 'main' ]
+          [ "$GITHUB_REF" = 'refs/heads/main' ]
+      - name: Central signing is activated for this repository
+        if: inputs.sign
+        env:
+          ENROLLED: ${{ vars.GATEWAY_SIGNING_WORKFLOW_SHA }}
+        run: |
+          set -euo pipefail
+          # The FIC is bound to one immutable signer revision, so the variable
+          # must equal the pin used by the sign job below.
+          if [ "${ENROLLED}" != '3475605632b06b03289b1aca3bc07bde658a7c8b' ]; then
+            echo "::error::Windows signing is not enrolled for this repository: set GATEWAY_SIGNING_WORKFLOW_SHA=3475605632b06b03289b1aca3bc07bde658a7c8b once the FIC is bound (docs/administrator-guide.md)."
+            exit 1
+          fi
+      - name: Read the release version
+        id: version
+        run: |
+          set -euo pipefail
+          version="$(cat VERSION)"
+          python3 -c "import re, sys; sys.exit(0 if re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', '$version') else 1)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: The release exists, matches this commit and has no Windows package
+        if: inputs.sign
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)"
+          test "$sha" = "$GITHUB_SHA" || { echo "::error::$tag points at $sha, not $GITHUB_SHA"; exit 1; }
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[].name' > assets.txt
+          if grep -Fxq "dbgateway-$VERSION-windows-x64.zip" assets.txt; then
+            echo "::error::dbgateway-$VERSION-windows-x64.zip already exists; bump VERSION instead of replacing a published package"
+            exit 1
+          fi
+
+  build:
+    needs: preflight
+    runs-on: windows-latest
+    outputs:
+      artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+      artifact-digest: ${{ steps.unsigned.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Build the gateway
+        shell: pwsh
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release --locked -p dbgateway --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Gateway tests, including the service commands
+        run: cargo test --locked -p dbgateway
+      - name: Stage exactly the file the central policy approves
+        shell: pwsh
+        run: |
+          $target = 'target/x86_64-pc-windows-msvc/release/dbgateway.exe'
+          New-Item -ItemType Directory -Force unsigned | Out-Null
+          Copy-Item -LiteralPath $target -Destination unsigned/dbgateway.exe
+          ./unsigned/dbgateway.exe version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./unsigned/dbgateway.exe service --help
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: unsigned
+        with:
+          name: windows-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: unsigned/dbgateway.exe
+          if-no-files-found: error
+          retention-days: 2
+
+  sign-windows:
+    needs: [preflight, build]
+    if: inputs.sign
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    # Pinned revision: the FIC and vars.GATEWAY_SIGNING_WORKFLOW_SHA must name it.
+    uses: miyako/4d-windows-signing/.github/workflows/sign-windows.yml@3475605632b06b03289b1aca3bc07bde658a7c8b
+    with:
+      unsigned-artifact-id: ${{ needs.build.outputs.artifact-id }}
+      unsigned-artifact-digest: ${{ needs.build.outputs.artifact-digest }}
+
+  verify-windows:
+    needs: [preflight, build, sign-windows]
+    if: inputs.sign
+    runs-on: windows-latest
+    environment: release-signing
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: unsigned
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.sign-windows.outputs.signed-artifact-id }}
+          merge-multiple: true
+          path: signed
+      - name: Signing evidence binds this run and this binary
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          python3 scripts/gateway_windows.py verify-evidence `
+            --evidence signed/evidence.json --unsigned unsigned/dbgateway.exe `
+            --repository "$env:GITHUB_REPOSITORY" --run-id "$env:GITHUB_RUN_ID" `
+            --run-attempt "$env:GITHUB_RUN_ATTEMPT" --commit "$env:GITHUB_SHA" `
+            --workflow-ref "$env:WORKFLOW_REF"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Authenticode signature, chain and RFC 3161 timestamp
+        env:
+          PROFILE_EKU: 1.3.6.1.4.1.311.97.463203905.194164305.189419576.777365369
+        run: |
+          ./scripts/verify-windows-signature.ps1 -Path signed/signed/dbgateway.exe -ProfileEku $env:PROFILE_EKU
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./signed/signed/dbgateway.exe version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./signed/signed/dbgateway.exe service --help
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: The signed service still installs, starts and stops
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path signed/signed/dbgateway.exe).Path
+          $dir = Join-Path $env:RUNNER_TEMP 'signed-service'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          $config = Join-Path $dir 'dbgateway.toml'
+          $log = Join-Path $dir 'gateway.log'
+          $port = 19791
+          @"
+          [server]
+          listen = ["127.0.0.1:$port"]
+          [log]
+          level = "debug"
+          file = '$log'
+          "@ | Set-Content -LiteralPath $config -Encoding ascii
+          $name = "dbgateway-signed-$env:GITHUB_RUN_ID"
+          try {
+            & $exe service install --config $config --name $name --display-name 'DBGateway CI (signed)'
+            if ($LASTEXITCODE -ne 0) { throw 'install failed' }
+            python3 -c "import socket; socket.create_connection(('127.0.0.1', $port), 30).close(); print('gateway listening')"
+            & $exe service query --name $name
+            if ($LASTEXITCODE -ne 0) { throw 'query failed' }
+            & $exe service stop --name $name
+            if ($LASTEXITCODE -ne 0) { throw 'stop failed' }
+          } finally {
+            & $exe service uninstall --name $name
+            Get-Content -LiteralPath $log -ErrorAction SilentlyContinue
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-signed-gateway-${{ github.sha }}
+          path: |
+            signed/signed/dbgateway.exe
+            signed/evidence.json
+          if-no-files-found: error
+          retention-days: 14
+
+  package:
+    needs: [preflight, verify-windows]
+    if: inputs.sign
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-signed-gateway-${{ github.sha }}
+          path: signed
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: unsigned
+      - name: Assemble the reproducible ZIP
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          python3 scripts/gateway_windows.py package \
+            --exe signed/signed/dbgateway.exe \
+            --unsigned unsigned/dbgateway.exe \
+            --evidence signed/evidence.json \
+            --version "$VERSION" --commit "$GITHUB_SHA" \
+            --repository "$GITHUB_REPOSITORY" --run-id "$GITHUB_RUN_ID" \
+            --run-attempt "$GITHUB_RUN_ATTEMPT" --workflow-ref "$WORKFLOW_REF" \
+            --output "dist/dbgateway-$VERSION-windows-x64.zip"
+          python3 scripts/gateway_windows.py verify-package \
+            --archive "dist/dbgateway-$VERSION-windows-x64.zip" \
+            --version "$VERSION" --commit "$GITHUB_SHA"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-gateway-package-${{ github.sha }}
+          path: dist/dbgateway-*-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: [preflight, package]
+    if: inputs.sign
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          submodules: recursive
+          fetch-depth: 0
+      - name: Verify pipeline ownership
+        run: python3 scripts/check_pipeline.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-gateway-package-${{ github.sha }}
+          path: dist
+      - name: Publish the package to the existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          archive="dist/dbgateway-$VERSION-windows-x64.zip"
+          test -f "$archive"
+          python3 scripts/gateway_windows.py verify-package --archive "$archive" \
+            --version "$VERSION" --commit "$GITHUB_SHA"
+          # No --clobber: a published package is never replaced in place.
+          gh release upload "v$VERSION" "$archive" --repo "$GITHUB_REPOSITORY"
+          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[].name' | grep -Fx "dbgateway-$VERSION-windows-x64.zip"

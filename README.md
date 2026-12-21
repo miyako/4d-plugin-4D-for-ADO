@@ -20,7 +20,7 @@ macOS.
 | 4D plugin (27 commands, constants, CMake on the pinned template) | Written; tested against a mock 4D runtime. **Not yet built or run in 4D** on macOS/Windows |
 | OLE DB and ADO backends (Windows) | Implemented (C++ COM bridge); tested in CI through the OLE DB provider for ODBC (MSDASQL) with psqlODBC only — see [compatibility matrix](docs/compatibility-matrix.md) |
 | Signed releases | macOS: Developer ID signing and notarization; Windows: the `DBGateway.4DX` is signed by the central Windows signer before packaging and re-verified before publication — see [Signing](#signing) |
-| Windows service integration, installers | Not implemented; macOS launchd job provided |
+| Service integration, installers | macOS launchd job in `packaging/macos`; Windows Service Control Manager (`dbgateway service install`\|`start`\|`stop`\|`query`\|`uninstall`), a signed `dbgateway-<version>-windows-x64.zip` with `install-service.ps1`, and a signed Inno Setup installer — see the [administrator guide](docs/administrator-guide.md) |
 
 ## Repository
 
@@ -33,7 +33,7 @@ macOS.
 | `protocol/` | Protocol specification and test vectors |
 | `tests/integration` | End-to-end tests with a real gateway and ODBC drivers |
 | `tests/plugin-harness` | Plugin C++ layer against a mock 4D runtime |
-| `packaging/` | Example configuration, macOS launchd job |
+| `packaging/` | Example configuration, macOS launchd job, Windows service scripts and Inno Setup script |
 | `docs/` | Design, ambiguity register, test plan, guides |
 | `4D-Plugin-SDK`, `4d-plugin-template` | Pinned submodules |
 
@@ -72,6 +72,8 @@ architecture and joined with `lipo`.
 | Gateway and protocol | `.github/workflows/gateway.yml` | Rust tests with PostgreSQL and SQLite ODBC drivers on Linux, the plugin mock-runtime harness, protocol vector reproducibility, gateway builds for macOS universal and Windows x64, pipeline drift and notice checks |
 | Bump version / Build | `bump-version.yml`, `release.yml` (generated) | Manual only, dispatched on `main` from the `release-signing` environment: tests, prepares the unsigned Windows binary, signs it centrally, then Developer ID signs and notarizes the macOS payload, verifies both and publishes |
 | Windows signing canary | `.github/workflows/windows-signing-canary.yml` | Consumer-owned and non-publishing: builds and signs the Windows `.4DX`, then stops, so the central signing path can be checked without a release |
+| Windows gateway package | `.github/workflows/gateway-windows.yml` | Consumer-owned, manual: builds `dbgateway.exe`, has it signed centrally, checks the signature and the service commands, and publishes `dbgateway-<version>-windows-x64.zip` to the existing release. Signing is gated on the repository variable `GATEWAY_SIGNING_WORKFLOW_SHA` |
+| Windows gateway installer | `.github/workflows/gateway-windows-setup.yml` | Consumer-owned, manual, run after the package: builds the Inno Setup installer from the published ZIP, tests a silent install/uninstall, signs the setup and publishes it. Gated on `GATEWAY_SETUP_SIGNING_WORKFLOW_SHA` |
 
 ## Signing
 
@@ -89,10 +91,18 @@ repository's own credentials.
   to this run, this commit and the uploaded digest, and unless the signed
   `.4DX` differs from the tested input only in its Authenticode fields
   (`scripts/package.py`). It then Developer ID signs and notarizes the bundle.
+* **Gateway** — the gateway is a separate executable, so the managed release
+  cannot sign it: "Windows gateway package" uploads exactly `dbgateway.exe`,
+  signs it through the same central signer and publishes the ZIP, and "Windows
+  gateway installer" signs the setup that embeds that signed executable. Both
+  callers have their own policy file sets and are inert until the owner binds
+  their Flexible FIC identities and sets `GATEWAY_SIGNING_WORKFLOW_SHA` and
+  `GATEWAY_SETUP_SIGNING_WORKFLOW_SHA` to the pinned signer revision.
 * **Both** — `verify-windows` re-checks the packaged `.4DX` with
-  `scripts/verify-windows-signature.ps1` against the signing profile's EKU, and
-  `publish` is the only job with `contents: write`. A signing failure publishes
-  nothing.
+  `scripts/verify-windows-signature.ps1` against the signing profile's EKU, the
+  gateway workflows check the signing evidence against this run, commit and
+  caller (`scripts/gateway_windows.py`), and `publish` is the only job with
+  `contents: write`. A signing failure publishes nothing.
 
 ## Documentation
 
