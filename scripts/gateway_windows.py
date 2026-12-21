@@ -138,6 +138,32 @@ def add_file(archive, name, data):
     archive.writestr(info, data)
 
 
+def package_files(exe, config, scripts, license_path):
+    """The exact payload the package and the installer both carry."""
+    require(Path(license_path).is_file(), f"missing {license_path}")
+    payload = {EXECUTABLE: Path(exe).read_bytes()}
+    payload["dbgateway.toml.example"] = Path(config).read_bytes()
+    for name in ("install-service.ps1", "uninstall-service.ps1", "README.txt"):
+        payload[name] = (Path(scripts) / name).read_bytes()
+    payload["LICENSE.txt"] = Path(license_path).read_bytes()
+    return payload
+
+
+def write_package(payload, manifest, output):
+    payload = dict(payload)
+    payload["PACKAGE.json"] = (
+        json.dumps(manifest, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode()
+    sums = "".join(f"{sha256_bytes(data)}  {name}\n" for name, data in sorted(payload.items()))
+    payload["SHA256SUMS"] = sums.encode()
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(output, "w") as archive:
+        for name, data in sorted(payload.items()):
+            add_file(archive, name, data)
+    require(output.is_file() and output.stat().st_size > 0, "empty package")
+    return output
+
+
 def build_package(*, exe, version, commit, config, scripts, license_path, evidence,
                   unsigned, output, repository=None, run_id=None, run_attempt=None,
                   workflow_ref=None):
@@ -157,12 +183,7 @@ def build_package(*, exe, version, commit, config, scripts, license_path, eviden
     )
     require(sha256_file(exe) == entry["signed_sha256"],
             "the signed executable does not match the signing evidence")
-    require(Path(license_path).is_file(), f"missing {license_path}")
-    payload = {EXECUTABLE: exe.read_bytes()}
-    payload["dbgateway.toml.example"] = Path(config).read_bytes()
-    for name in ("install-service.ps1", "uninstall-service.ps1", "README.txt"):
-        payload[name] = (Path(scripts) / name).read_bytes()
-    payload["LICENSE.txt"] = Path(license_path).read_bytes()
+    payload = package_files(exe, config, scripts, license_path)
     files = {name: sha256_bytes(data) for name, data in sorted(payload.items())}
     manifest = package_manifest(
         version=version,
@@ -171,15 +192,35 @@ def build_package(*, exe, version, commit, config, scripts, license_path, eviden
         evidence_source=evidence["source"],
         signature=entry["signature"],
     )
-    payload["PACKAGE.json"] = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
-    sums = "".join(f"{sha256_bytes(data)}  {name}\n" for name, data in sorted(payload.items()))
-    payload["SHA256SUMS"] = sums.encode()
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(output, "w") as archive:
-        for name, data in sorted(payload.items()):
-            add_file(archive, name, data)
-    require(output.is_file() and output.stat().st_size > 0, "empty package")
-    return output
+    return write_package(payload, manifest, output)
+
+
+def build_rehearsal_package(*, exe, version, commit, config, scripts, license_path,
+                            output):
+    """Writes a ZIP with no signing claim, for a workflow rehearsal only.
+
+    `verify-package` rejects these archives, so a rehearsal package can never
+    stand in for a signed release: it exists to compile and exercise the
+    installer before the central signer is activated for this repository.
+    """
+    exe = Path(exe)
+    require_pe(exe)
+    payload = package_files(exe, config, scripts, license_path)
+    files = {name: sha256_bytes(data) for name, data in sorted(payload.items())}
+    manifest = {
+        "schema_version": SCHEMA,
+        "product": "DBGateway",
+        "version": version,
+        "tag": f"v{version}",
+        "source_commit": commit,
+        "platform": "windows-x64",
+        "files": files,
+        "signing": None,
+        "verification": "unsigned-rehearsal",
+    }
+    require(VERSION.fullmatch(version), f"not a semantic version: {version!r}")
+    require(COMMIT.fullmatch(commit), f"not a commit id: {commit!r}")
+    return write_package(payload, manifest, output)
 
 
 def verify_package(path, *, version, commit):
@@ -192,6 +233,8 @@ def verify_package(path, *, version, commit):
             require(len(PurePosixPath(name).parts) == 1, f"nested archive member: {name}")
         manifest = json.loads(archive.read("PACKAGE.json"))
         require(manifest.get("schema_version") == SCHEMA, "unsupported manifest schema")
+        require(isinstance(manifest.get("signing"), dict),
+                "package carries no signing record (unsigned rehearsal)")
         require(manifest.get("version") == version, "manifest version differs")
         require(manifest.get("source_commit") == commit, "manifest commit differs")
         require(manifest["files"] == {
@@ -237,6 +280,18 @@ def main(argv=None):
     package.add_argument("--run-attempt")
     package.add_argument("--workflow-ref")
 
+    rehearsal = subparsers.add_parser(
+        "package-rehearsal",
+        help="Assemble a ZIP with no signing record, for a workflow rehearsal")
+    rehearsal.add_argument("--exe", type=Path, required=True)
+    rehearsal.add_argument("--version", required=True)
+    rehearsal.add_argument("--commit", required=True)
+    rehearsal.add_argument("--config", type=Path,
+                           default=ROOT / "packaging" / "config" / "dbgateway.toml")
+    rehearsal.add_argument("--scripts", type=Path, default=ROOT / "packaging" / "windows")
+    rehearsal.add_argument("--license", type=Path, default=ROOT / "LICENSE")
+    rehearsal.add_argument("--output", type=Path, required=True)
+
     check = subparsers.add_parser("verify-package", help="Check an assembled ZIP")
     check.add_argument("--archive", type=Path, required=True)
     check.add_argument("--version", required=True)
@@ -274,6 +329,17 @@ def main(argv=None):
                 workflow_ref=args.workflow_ref,
             )
             print(f"wrote {output} sha256={sha256_file(output)}")
+        elif args.command == "package-rehearsal":
+            output = build_rehearsal_package(
+                exe=args.exe,
+                version=args.version,
+                commit=args.commit,
+                config=args.config,
+                scripts=args.scripts,
+                license_path=args.license,
+                output=args.output,
+            )
+            print(f"wrote rehearsal {output} sha256={sha256_file(output)}")
         else:
             manifest = verify_package(args.archive, version=args.version, commit=args.commit)
             print(f"verified {args.archive} ({manifest['version']}, {manifest['source_commit']})")

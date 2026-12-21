@@ -62,7 +62,11 @@ function Assert-SignedBinary([string]$Path) {
         throw "unexpected signer certificate: $($signature.SignerCertificate.Subject)"
     }
     Write-Host "signature: $($signature.SignerCertificate.Subject)"
-    Write-Host "timestamp: $($signature.TimeStamperCertificate.Subject)"
+    if ($signature.TimeStamperCertificate) {
+        Write-Host "timestamp: $($signature.TimeStamperCertificate.Subject)"
+    } else {
+        Write-Host 'timestamp: none (the signature expires with its certificate)'
+    }
 }
 
 function New-Configuration([string]$Path) {

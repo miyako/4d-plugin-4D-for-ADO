@@ -98,6 +98,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: Fetch the published, already signed gateway package
+        if: inputs.sign
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -109,7 +110,43 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'cannot download the published gateway package' }
           Expand-Archive -LiteralPath "download/$zip" -DestinationPath payload
           Get-ChildItem payload | Format-Table Name, Length
+      - name: Rehearse with the newest package run and a throwaway certificate
+        if: ${{ !inputs.sign }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # No release asset exists before the central signer is activated, so a
+          # rehearsal takes the unsigned binary from the newest package run and
+          # signs it with a certificate that is trusted only on this runner.
+          $run = gh run list --repo $env:GITHUB_REPOSITORY --workflow gateway-windows.yml `
+            --branch main --status success --limit 1 --json databaseId | ConvertFrom-Json
+          if (-not $run) { throw 'no successful "Windows gateway package" run to rehearse with' }
+          $artifact = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$($run[0].databaseId)/artifacts" `
+            --jq '.artifacts[] | select(.name | startswith("windows-unsigned-")) | .name' | Select-Object -First 1
+          if (-not $artifact) { throw 'that run has no unsigned gateway artifact' }
+          gh run download $run[0].databaseId --repo $env:GITHUB_REPOSITORY -n $artifact -D staging
+          if ($LASTEXITCODE -ne 0) { throw 'cannot download the unsigned gateway' }
+          New-Item -ItemType Directory -Force staging/signed | Out-Null
+          Copy-Item -LiteralPath staging/dbgateway.exe -Destination staging/signed/dbgateway.exe
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=DBGateway rehearsal, O=DBGateway rehearsal' `
+            -CertStoreLocation Cert:\CurrentUser\My `
+            -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3') `
+            -KeyUsage DigitalSignature -NotAfter (Get-Date).AddDays(1)
+          Export-Certificate -Cert $cert -FilePath staging/rehearsal.cer | Out-Null
+          Import-Certificate -FilePath staging/rehearsal.cer -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
+          $signature = Set-AuthenticodeSignature -FilePath staging/signed/dbgateway.exe `
+            -Certificate $cert -HashAlgorithm SHA256
+          if ($signature.Status -ne 'Valid') { throw "the rehearsal signature is $($signature.Status)" }
+          python3 scripts/gateway_windows.py package-rehearsal `
+            --exe staging/signed/dbgateway.exe --version "$env:VERSION" --commit "$env:GITHUB_SHA" `
+            --output "download/dbgateway-$env:VERSION-windows-x64.zip"
+          if ($LASTEXITCODE -ne 0) { throw 'cannot assemble the rehearsal package' }
+          Expand-Archive -LiteralPath "download/dbgateway-$env:VERSION-windows-x64.zip" -DestinationPath payload
+          Get-ChildItem payload | Format-Table Name, Length
       - name: The payload is the published one and its executable is signed
+        if: inputs.sign
         shell: pwsh
         env:
           PROFILE_EKU: 1.3.6.1.4.1.311.97.463203905.194164305.189419576.777365369
@@ -180,7 +217,7 @@ jobs:
           }
           if (-not $gone) { throw 'the service survived the uninstall' }
           Write-Host 'silent install and uninstall passed'
-      - name: Stage exactly the file the central policy approves
+      - name: Stage the installer under the name the central policy approves
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force unsigned | Out-Null

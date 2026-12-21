@@ -247,5 +247,47 @@ class PackageTests(unittest.TestCase):
             gateway_windows.verify_package(archive, version="0.1.2", commit=COMMIT)
 
 
+class RehearsalTests(unittest.TestCase):
+    """A rehearsal package exists to compile the installer, never to ship."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        self.exe = self.root / gateway_windows.EXECUTABLE
+        self.exe.write_bytes(make_pe())
+
+    def build(self, version="0.1.2"):
+        output = self.root / "dbgateway-0.1.2-windows-x64.zip"
+        return gateway_windows.build_rehearsal_package(
+            exe=self.exe,
+            version=version,
+            commit=COMMIT,
+            config=ROOT / "packaging" / "config" / "dbgateway.toml",
+            scripts=ROOT / "packaging" / "windows",
+            license_path=ROOT / "LICENSE",
+            output=output,
+        )
+
+    def test_marks_the_archive_as_unsigned(self):
+        with zipfile.ZipFile(self.build()) as package:
+            manifest = json.loads(package.read("PACKAGE.json"))
+            names = set(package.namelist())
+        self.assertIsNone(manifest["signing"])
+        self.assertEqual(manifest["verification"], "unsigned-rehearsal")
+        self.assertEqual(manifest["source_commit"], COMMIT)
+        self.assertIn("install-service.ps1", names)
+        self.assertIn("SHA256SUMS", names)
+
+    def test_verification_refuses_a_rehearsal(self):
+        with self.assertRaisesRegex(gateway_windows.PackageError, "no signing record"):
+            gateway_windows.verify_package(self.build(), version="0.1.2", commit=COMMIT)
+
+    def test_rejects_a_non_pe_executable(self):
+        self.exe.write_bytes(b"not a pe image")
+        with self.assertRaises(gateway_windows.PackageError):
+            self.build()
+
+
 if __name__ == "__main__":
     unittest.main()
