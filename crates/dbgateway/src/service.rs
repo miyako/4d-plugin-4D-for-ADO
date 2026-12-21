@@ -209,14 +209,25 @@ mod platform {
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
     use windows_service::service::{
-        ServiceAccess, ServiceControl, ServiceControlAccept, ServiceErrorControl, ServiceExitCode,
-        ServiceInfo, ServiceStartType, ServiceState, ServiceStatus, ServiceType,
+        Service, ServiceAccess, ServiceAction, ServiceActionType, ServiceControl,
+        ServiceControlAccept, ServiceErrorControl, ServiceExitCode, ServiceFailureActions,
+        ServiceFailureResetPeriod, ServiceInfo, ServiceStartType, ServiceState, ServiceStatus,
+        ServiceType,
     };
     use windows_service::service_control_handler::{self, ServiceControlHandlerResult};
     use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
     use windows_service::{define_windows_service, service_dispatcher};
 
     const HANDLE_NAME: &str = "dbgateway";
+    /// Restart delays after an unexpected stop, escalating so a gateway that
+    /// cannot start does not spin: 5 s, 30 s, then every 5 min until the SCM
+    /// resets the failure count a day later.
+    const RECOVERY_DELAYS: [Duration; 3] = [
+        Duration::from_secs(5),
+        Duration::from_secs(30),
+        Duration::from_secs(300),
+    ];
+    const RECOVERY_RESET: Duration = Duration::from_secs(24 * 60 * 60);
     const WAIT_TIMEOUT: Duration = Duration::from_secs(60);
     const POLL_INTERVAL: Duration = Duration::from_millis(200);
 
@@ -311,6 +322,7 @@ mod platform {
         if let Err(error) = service.set_description(&options.description) {
             eprintln!("warning: cannot set the service description: {}", error);
         }
+        apply_recovery(&service, &options.name)?;
         println!(
             "{} service '{}' ({}): {} service run --config {}",
             if replaced { "updated" } else { "installed" },
@@ -326,6 +338,39 @@ mod platform {
         if options.start {
             start_service(&options.name)?;
         }
+        Ok(())
+    }
+
+    /// Lets the SCM restart the gateway after an unexpected stop. Without this
+    /// the default recovery takes no action, so a crash leaves the gateway down
+    /// until an operator notices.
+    fn apply_recovery(service: &Service, name: &str) -> Result<(), String> {
+        let failure = ServiceFailureActions {
+            reset_period: ServiceFailureResetPeriod::After(RECOVERY_RESET),
+            reboot_msg: None,
+            command: None,
+            actions: Some(
+                RECOVERY_DELAYS
+                    .iter()
+                    .map(|delay| ServiceAction {
+                        action_type: ServiceActionType::Restart,
+                        delay: *delay,
+                    })
+                    .collect(),
+            ),
+        };
+        let context = |error| {
+            format!(
+                "cannot configure recovery for service '{}': {}",
+                name, error
+            )
+        };
+        service.update_failure_actions(failure).map_err(context)?;
+        // A gateway that exits with an error without reporting a stop is a
+        // failure as well, not only a crash.
+        service
+            .set_failure_actions_on_non_crash_failures(true)
+            .map_err(context)?;
         Ok(())
     }
 

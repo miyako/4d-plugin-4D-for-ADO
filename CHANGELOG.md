@@ -38,4 +38,7 @@
   before it replaces `dbgateway.exe` and keeps
   `%ProgramData%\DBGateway\dbgateway.toml` instead of issuing a new token,
   so upgrading an installation no longer breaks existing clients.
+* `service install` arms SCM recovery, so an unexpected stop is restarted after
+  5 s, 30 s and then every 5 minutes instead of leaving the gateway down until
+  someone notices.
 

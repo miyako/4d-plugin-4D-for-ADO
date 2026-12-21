@@ -90,7 +90,11 @@ manual start type, `--no-start` to install without starting.
 
 `service run` reports start, running and stop transitions to the SCM and shuts
 down gracefully on a stop or shutdown control, bounded by
-`server.shutdown_grace_secs`. Because a service has no console, set
+`server.shutdown_grace_secs`. `service install` also arms SCM recovery, which is
+off by default on Windows: an unexpected stop — a crash or an error exit — is
+restarted after 5 s, then 30 s, and then every 5 minutes, while a day without a
+failure resets the count. An operator-requested `service stop` is not a failure
+and is never restarted. Because a service has no console, set
 `[log] file` in the configuration:
 
 ```toml

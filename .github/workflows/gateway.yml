@@ -186,6 +186,23 @@ jobs:
             if ($LASTEXITCODE -ne 0) { Fail 'the restarted service is not listening' }
             if (-not (Test-Path -LiteralPath $log)) { Fail 'the service did not write its log file' }
             Get-Content -LiteralPath $log -Tail 5
+            # Recovery: an unexpected stop must bring the gateway back without an
+            # operator, otherwise a crash leaves the plugin without a server.
+            $before = (Get-CimInstance Win32_Service -Filter "Name='$name'").ProcessId
+            Stop-Process -Id $before -Force
+            $deadline = (Get-Date).AddSeconds(90)
+            $restarted = $false
+            while ((Get-Date) -lt $deadline) {
+              Start-Sleep -Seconds 2
+              $service = Get-CimInstance Win32_Service -Filter "Name='$name'"
+              if ($service.State -eq 'Running' -and $service.ProcessId -ne 0 -and $service.ProcessId -ne $before) {
+                $restarted = $true
+                break
+              }
+            }
+            if (-not $restarted) { Fail 'the service did not restart after an unexpected stop' }
+            python3 -c "import socket; socket.create_connection(('127.0.0.1', $port), 30).close(); print('gateway listening after recovery')"
+            if ($LASTEXITCODE -ne 0) { Fail 'the recovered service is not listening' }
           } finally {
             & $exe service uninstall --name $name
             # A service that uninstall could not open would keep the name; ask sc
