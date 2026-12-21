@@ -299,9 +299,9 @@ mod platform {
                             options.name, error, open
                         )
                     })?;
-                service.change_config(&info).map_err(|e| {
-                    format!("cannot update service '{}': {}", options.name, e)
-                })?;
+                service
+                    .change_config(&info)
+                    .map_err(|e| format!("cannot update service '{}': {}", options.name, e))?;
                 (service, true)
             }
         };
