@@ -111,7 +111,13 @@ if (-not $Config) {
         $Config = $candidate
     } else {
         $Config = Join-Path $DataDirectory 'dbgateway.toml'
-        New-Configuration $Config
+        # An upgrade reuses the installed configuration: generating a new token
+        # would leave every client unable to authenticate.
+        if (Test-Path -LiteralPath $Config -PathType Leaf) {
+            Write-Host "keeping the existing $Config"
+        } else {
+            New-Configuration $Config
+        }
     }
 }
 $Config = (Resolve-Path -LiteralPath $Config).Path
@@ -136,6 +142,11 @@ if ($NoStart) { $arguments += '--no-start' }
 if ($Account) {
     $arguments += @('--account', $Account)
     if ($Password) { $arguments += @('--password', $Password) }
+}
+if (Get-Service -Name $Name -ErrorAction SilentlyContinue) {
+    Write-Host "updating the existing '$Name' service"
+    & $script:Exe service stop --name $Name
+    if ($LASTEXITCODE -ne 0) { throw "cannot stop the existing '$Name' service" }
 }
 & $script:Exe @arguments
 if ($LASTEXITCODE -ne 0) { throw 'service installation failed' }

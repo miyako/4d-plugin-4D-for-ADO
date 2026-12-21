@@ -60,7 +60,7 @@ Source: "{#SourceDir}\SHA256SUMS"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\PACKAGE.json"; DestDir: "{app}"; Flags: ignoreversion
 
 [Tasks]
-Name: "service"; Description: "Install and start the DBGateway service"; GroupDescription: "Service:"
+Name: "service"; Description: "Install and start the DBGateway service"; GroupDescription: "Service:"; Flags: checkedonce
 
 [Run]
 ; The installer runs elevated (PrivilegesRequired=admin), so the service script
@@ -71,3 +71,24 @@ Filename: "{app}\README.txt"; Description: "Read the setup notes"; Flags: postin
 [UninstallRun]
 ; Runs before the files are removed, so the script can still reach dbgateway.exe.
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall-service.ps1"" -Name {#ServiceName}"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveService"
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Command: String;
+  ResultCode: Integer;
+begin
+  Result := '';
+  // An existing installation runs the service from {app}\dbgateway.exe, which
+  // keeps that file open while Setup replaces it. Stop it first; the [Run] entry
+  // registers and starts it again once the files are in place.
+  Command := '-NoProfile -ExecutionPolicy Bypass -Command "if (Get-Service {#ServiceName} ' +
+    '-ErrorAction SilentlyContinue) { Stop-Service {#ServiceName} -Force; ' +
+    '(Get-Service {#ServiceName}).WaitForStatus(''Stopped'', ''00:00:30'') }"';
+  if Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Command, '',
+          SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    if ResultCode <> 0 then
+      Result := 'Cannot stop the running DBGateway service. Stop it and run the setup again.';
+  end;
+end;

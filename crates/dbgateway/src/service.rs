@@ -276,23 +276,35 @@ mod platform {
             account_name: options.account.as_ref().map(OsString::from),
             account_password: options.password.as_ref().map(OsString::from),
         };
-        let service =
-            manager(ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE)?
-                .create_service(
-                    &info,
-                    // ChangeServiceConfig2 needs CHANGE_CONFIG on the returned handle.
-                    ServiceAccess::QUERY_STATUS
-                        | ServiceAccess::START
-                        | ServiceAccess::STOP
-                        | ServiceAccess::CHANGE_CONFIG,
-                )
-                .map_err(|e| {
-                    format!(
-                        "cannot create service '{}' ({}); it may already exist, \
-                 run 'dbgateway service uninstall' first",
-                        options.name, e
-                    )
+        let manager =
+            manager(ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE)?;
+        // ChangeServiceConfig2 needs CHANGE_CONFIG on the returned handle.
+        let access = ServiceAccess::QUERY_STATUS
+            | ServiceAccess::START
+            | ServiceAccess::STOP
+            | ServiceAccess::CHANGE_CONFIG;
+        let (service, replaced) = match manager.create_service(&info, access) {
+            Ok(service) => (service, false),
+            Err(error) => {
+                // Upgrading in place: the service already runs from this path, so
+                // the new registration replaces the old one instead of failing.
+                // The caller stops the old service (or the installer does) before
+                // the executable is replaced.
+                let service = manager
+                    .open_service(OsStr::new(&options.name), access)
+                    .map_err(|open| {
+                        format!(
+                            "cannot create service '{}' ({}), and cannot open an \
+                     existing one either ({})",
+                            options.name, error, open
+                        )
+                    })?;
+                service.change_config(&info).map_err(|e| {
+                    format!("cannot update service '{}': {}", options.name, e)
                 })?;
+                (service, true)
+            }
+        };
         // The description is cosmetic: a service that is registered and running
         // is more useful than a failed install that leaves a half-configured
         // service behind.
@@ -300,7 +312,8 @@ mod platform {
             eprintln!("warning: cannot set the service description: {}", error);
         }
         println!(
-            "installed service '{}' ({}): {} service run --config {}",
+            "{} service '{}' ({}): {} service run --config {}",
+            if replaced { "updated" } else { "installed" },
             options.name,
             if options.automatic {
                 "automatic"

@@ -168,6 +168,12 @@ jobs:
             if ($LASTEXITCODE -ne 0) { Fail 'query failed' }
             python3 -c "import socket; socket.create_connection(('127.0.0.1', $port), 30).close(); print('gateway listening')"
             if ($LASTEXITCODE -ne 0) { Fail 'the service is not listening' }
+            # Installing over an existing service updates it: that is the upgrade path
+            # the installer takes when it runs install-service.ps1 again.
+            & $exe service install --config $config --name $name --display-name 'DBGateway CI' --description 'DBGateway service integration test'
+            if ($LASTEXITCODE -ne 0) { Fail 'install over the existing service failed' }
+            python3 -c "import socket; socket.create_connection(('127.0.0.1', $port), 30).close(); print('gateway listening after reinstall')"
+            if ($LASTEXITCODE -ne 0) { Fail 'the reinstalled service is not listening' }
             & $exe service stop --name $name
             if ($LASTEXITCODE -ne 0) { Fail 'stop failed' }
             if ((Get-Service -Name $name).Status -ne 'Stopped') { Fail 'the service did not stop' }
