@@ -3,7 +3,8 @@
   "bundle_identifier": "com.4d.DBGateway",
   "consumer_workflows": [
     "gateway.yml",
-    "pages.yml"
+    "pages.yml",
+    "windows-signing-subject-probe.yml"
   ],
   "dependencies": {
     "allowed_licenses": [
