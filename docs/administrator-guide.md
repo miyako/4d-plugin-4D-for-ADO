@@ -101,6 +101,7 @@ and is never restarted. Because a service has no console, set
 [log]
 level = "info"
 file = "C:\\ProgramData\\DBGateway\\dbgateway.log"
+max_bytes = 16777216
 ```
 
 #### From the release package
@@ -271,6 +272,7 @@ are errors. Summary:
 | log | `level` | info | error, warn, info, debug |
 | log | `file` | stderr | |
 | log | `log_sql` | false | Log SQL text (never parameter values) |
+| log | `max_bytes` | 16777216 | Rotate `file` at this size, keeping `<file>.1`; 0 disables rotation |
 
 ### Pooling
 
@@ -288,6 +290,12 @@ JSON lines, one event per line, to standard error or `log.file`. Each line has
 `ts`, `level`, `msg` and fields such as `session`, `peer`, `conn`, `op`,
 `ms`, `code`. Passwords, tokens and keys in connection strings are replaced by
 `***`; parameter values are never logged; SQL text only with `log_sql = true`.
+
+A file log rotates at `log.max_bytes` (16 MiB by default) and keeps one previous
+generation next to it: `dbgateway.log` becomes `dbgateway.log.1` and a fresh
+`dbgateway.log` starts. A gateway left running for months therefore uses at most
+about twice that size instead of filling the disk. Set `max_bytes = 0` to keep a
+single, unbounded file, for example when another tool collects and truncates it.
 
 ## 6. Security checklist
 

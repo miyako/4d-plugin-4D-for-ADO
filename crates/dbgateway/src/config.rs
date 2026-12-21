@@ -160,11 +160,21 @@ pub struct Log {
     pub file: Option<String>,
     /// Log SQL text (never parameter values). Off by default.
     pub log_sql: bool,
+    /// Rotate the log file at this size, keeping one previous generation
+    /// (`<file>.1`). 0 disables rotation. Default: 16 MiB.
+    pub max_bytes: u64,
 }
+
+pub const DEFAULT_LOG_MAX_BYTES: u64 = 16 * 1024 * 1024;
 
 impl Default for Log {
     fn default() -> Self {
-        Log { level: "info".into(), file: None, log_sql: false }
+        Log {
+            level: "info".into(),
+            file: None,
+            log_sql: false,
+            max_bytes: DEFAULT_LOG_MAX_BYTES,
+        }
     }
 }
 
@@ -251,6 +261,16 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_log_rotates_by_default() {
+        let c = Config::parse("").unwrap();
+        assert_eq!(c.log.max_bytes, DEFAULT_LOG_MAX_BYTES);
+        let c = Config::parse("[log]\nmax_bytes = 1024").unwrap();
+        assert_eq!(c.log.max_bytes, 1024);
+        let c = Config::parse("[log]\nmax_bytes = 0").unwrap();
+        assert_eq!(c.log.max_bytes, 0);
+    }
 
     #[test]
     fn default_is_loopback_and_valid() {

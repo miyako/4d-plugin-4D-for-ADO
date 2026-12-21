@@ -49,3 +49,4 @@ idle_secs = 300
 level = "info"           # error, warn, info, debug
 # file = "/var/log/dbgateway.log"   # default: standard error
 log_sql = false          # SQL text only; parameter values are never logged
+# max_bytes = 16777216   # rotate the file at 16 MiB, keeping one .1 generation; 0 disables

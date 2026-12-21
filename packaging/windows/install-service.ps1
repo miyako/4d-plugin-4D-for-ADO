@@ -87,6 +87,7 @@ token_sha256 = ["$hash"]
 [log]
 level = "info"
 file = "$escapedDirectory\\dbgateway.log"
+max_bytes = 16777216
 "@ | Set-Content -LiteralPath $Path -Encoding ascii
     Write-Host "generated $Path"
     Write-Host "client token (store it in the 4D database, it is not recoverable):"

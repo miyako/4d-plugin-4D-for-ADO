@@ -41,4 +41,7 @@
 * `service install` arms SCM recovery, so an unexpected stop is restarted after
   5 s, 30 s and then every 5 minutes instead of leaving the gateway down until
   someone notices.
+* The log file rotates at `log.max_bytes` (16 MiB by default) and keeps one
+  previous generation, so an unattended gateway cannot fill the disk; `0` keeps
+  a single unbounded file for an external collector.
 

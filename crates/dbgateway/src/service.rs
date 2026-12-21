@@ -614,7 +614,11 @@ mod platform {
             } else {
                 Config::load(&config_path)?
             };
-            log::init(Level::parse(&config.log.level), config.log.file.as_deref())?;
+            log::init(
+                Level::parse(&config.log.level),
+                config.log.file.as_deref(),
+                config.log.max_bytes,
+            )?;
             crate::start(config)
         })();
         let handle = match started {

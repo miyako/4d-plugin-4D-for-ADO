@@ -91,7 +91,11 @@ fn run(args: Vec<String>) -> Result<(), String> {
     match cmd.as_str() {
         "serve" => {
             let cfg = load(&o)?;
-            log::init(Level::parse(&cfg.log.level), cfg.log.file.as_deref())?;
+            log::init(
+                Level::parse(&cfg.log.level),
+                cfg.log.file.as_deref(),
+                cfg.log.max_bytes,
+            )?;
             let handle = dbgateway::start(cfg)?;
             let (tx, rx) = mpsc::channel();
             ctrlc::set_handler(move || {
