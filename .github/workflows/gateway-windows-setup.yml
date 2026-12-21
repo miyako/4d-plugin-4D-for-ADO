@@ -132,8 +132,9 @@ jobs:
           $signature = Get-AuthenticodeSignature -LiteralPath $installer
           if ($signature.Status -ne 'Valid') { throw "Inno Setup is not validly signed ($($signature.Status))" }
           Write-Host "inno setup signer: $($signature.SignerCertificate.Subject)"
-          Start-Process -FilePath $installer -Wait `
+          $inno = Start-Process -FilePath $installer -PassThru -Wait `
             -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-'
+          if ($inno.ExitCode -ne 0) { throw "Inno Setup install failed ($($inno.ExitCode))" }
       - name: Compile the installer
         shell: pwsh
         run: |
@@ -164,15 +165,20 @@ jobs:
           $service = Get-Service -Name dbgateway -ErrorAction SilentlyContinue
           if (-not $service) { throw 'the installer did not register the service' }
           python3 -c "import socket; socket.create_connection(('127.0.0.1', 19790), 30).close(); print('gateway listening')"
+          if ($LASTEXITCODE -ne 0) { throw 'the installed service is not listening' }
           $installed = Join-Path $env:ProgramFiles 'DBGateway\dbgateway.exe'
           $actual = (Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash
           if ($actual -ne $expected) { throw "the installer did not ship the published binary ($actual)" }
           $uninstall = Start-Process -FilePath (Join-Path $env:ProgramFiles 'DBGateway\unins000.exe') -PassThru -Wait `
             -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
           if ($uninstall.ExitCode -ne 0) { throw "silent uninstall failed ($($uninstall.ExitCode))" }
-          if (Get-Service -Name dbgateway -ErrorAction SilentlyContinue) {
-            throw 'the service survived the uninstall'
+          # DeleteService only marks the entry; it can stay visible for a moment.
+          $gone = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            if (-not (Get-Service -Name dbgateway -ErrorAction SilentlyContinue)) { $gone = $true; break }
+            Start-Sleep -Seconds 1
           }
+          if (-not $gone) { throw 'the service survived the uninstall' }
           Write-Host 'silent install and uninstall passed'
       - name: Stage exactly the file the central policy approves
         shell: pwsh

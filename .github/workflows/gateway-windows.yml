@@ -195,6 +195,7 @@ jobs:
             & $exe service install --config $config --name $name --display-name 'DBGateway CI (signed)'
             if ($LASTEXITCODE -ne 0) { throw 'install failed' }
             python3 -c "import socket; socket.create_connection(('127.0.0.1', $port), 30).close(); print('gateway listening')"
+          if ($LASTEXITCODE -ne 0) { throw 'the signed service is not listening' }
             & $exe service query --name $name
             if ($LASTEXITCODE -ne 0) { throw 'query failed' }
             & $exe service stop --name $name

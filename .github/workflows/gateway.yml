@@ -179,7 +179,9 @@ jobs:
             Get-Content -LiteralPath $log -Tail 5
           } finally {
             & $exe service uninstall --name $name
-            sc.exe delete $name 2>$null | Out-Null
+            # A service that uninstall could not open would keep the name; ask sc
+            # to force it only if it is still listed.
+            if (Get-Service -Name $name -ErrorAction SilentlyContinue) { sc.exe delete $name | Out-Null }
           }
           # DeleteService marks the entry for deletion; it can stay visible for a
           # moment while the SCM finishes with it.
@@ -189,6 +191,8 @@ jobs:
             Start-Sleep -Seconds 1
           }
           if (-not $gone) { Fail 'the service survived uninstall' }
+          # pwsh would otherwise exit with the last native command's code.
+          exit 0
 
   # ADO and OLE DB backends end to end (legacy API -> gateway -> COM bridge
   # -> provider) against PostgreSQL through the OLE DB provider for ODBC
