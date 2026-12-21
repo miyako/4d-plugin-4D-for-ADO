@@ -1,0 +1,46 @@
+---
+title: Documentation
+sidebar:
+  order: 0
+  label: Overview
+editUrl: false
+---
+
+import Icon from '../../../components/Icon.astro';
+import { href } from '../../../components/url';
+import data from '../../../generated/site.json';
+
+<div class="ct-grid">
+  <a class="ct-card" href={href('docs/user-guide/')}>
+    <span class="ct-icon"><Icon name="book" /></span>
+    <h3>User guide</h3>
+    <p>The repository's own guide: commands, connection strings, parameters, error codes.</p>
+  </a>
+  <a class="ct-card" href={href('docs/administrator-guide/')}>
+    <span class="ct-icon"><Icon name="server" /></span>
+    <h3>Administrator guide</h3>
+    <p>Install the gateway, write its config, check drivers and run it as a service.</p>
+  </a>
+  <a class="ct-card" href={href('reference/connection/')}>
+    <span class="ct-icon"><Icon name="code" /></span>
+    <h3>Command reference</h3>
+    <p>All 27 <code>DBGateway_*</code> commands with signatures, parameters and behavior, grouped like the manifest.</p>
+  </a>
+  <a class="ct-card" href={href('docs/compatibility/')}>
+    <span class="ct-icon"><Icon name="layers" /></span>
+    <h3>Compatibility matrix</h3>
+    <p>Platforms, backends and drivers — only tested combinations are claimed.</p>
+  </a>
+  <a class="ct-card" href={href('docs/design/')}>
+    <span class="ct-icon"><Icon name="compass" /></span>
+    <h3>Design and test plan</h3>
+    <p>How the gateway, protocol and plugin fit together, and how they are tested.</p>
+  </a>
+  <a class="ct-card" href={href('docs/ambiguity-register/')}>
+    <span class="ct-icon"><Icon name="shield" /></span>
+    <h3>Ambiguity register</h3>
+    <p>Where the 2004 guide was silent and what this implementation decided.</p>
+  </a>
+</div>
+
+<p class="ct-fine">These pages are generated from the repository's Markdown at build time — the canonical text lives in <a href={`${data.github}`}>the repository</a>.</p>

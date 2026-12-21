@@ -1,0 +1,52 @@
+{
+  "purpose": "Decorative art only (backgrounds and section illustrations). No product UI, text, brands or database imagery: every code sample and document on the site is real repository content.",
+  "generated": "2026-12-21",
+  "service": "OpenRouter Image API",
+  "images": [
+    {
+      "file": "hero.jpg",
+      "used_on": "landing page hero background and social share image (public/og.jpg)",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "21:9",
+      "resolution": "2K",
+      "post_processing": "PNG 3136x1344 converted to JPEG, resized to 2400 px wide",
+      "prompt": "Abstract decorative hero artwork for a database gateway software product site: flowing ribbons of deep indigo and violet light over a dark navy background, suggesting connected nodes and routed data streams, soft bokeh particles, elegant and minimal, wide cinematic composition. No text, no letters, no numbers, no logos, no user interface, no charts."
+    },
+    {
+      "file": "commands.jpg",
+      "used_on": "command set page illustration",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "4:3",
+      "resolution": "1K",
+      "post_processing": "PNG 1184x880 converted to JPEG",
+      "prompt": "Abstract isometric composition of floating translucent glass blocks and soft extruded geometric forms of varying heights, catching light, in deep indigo, violet and a single warm amber accent on a pale neutral background, clean studio lighting, minimal and elegant. No text, no letters, no numbers, no logos, no user interface, no screens."
+    },
+    {
+      "file": "data.jpg",
+      "used_on": "gateway architecture page illustration",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "4:3",
+      "resolution": "1K",
+      "post_processing": "PNG 1184x880 converted to JPEG",
+      "prompt": "Abstract illustration of a central translucent gateway node with several curved channels of light flowing in and out, like data being routed through a hub, in indigo and violet gradients with a warm amber accent, on a pale background, minimal, elegant, generous negative space. No text, no letters, no numbers, no logos, no user interface."
+    },
+    {
+      "file": "security.jpg",
+      "used_on": "security page illustration",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "4:3",
+      "resolution": "1K",
+      "post_processing": "PNG 1184x880 converted to JPEG",
+      "prompt": "Abstract illustration of layered translucent glass shields and smooth protective curved panels overlapping gently, softly lit, in deep indigo and violet with a warm gold accent, on a pale background, minimal, calm, generous negative space. No text, no letters, no numbers, no logos, no user interface, no locks."
+    },
+    {
+      "file": "trust.jpg",
+      "used_on": "landing page trust/install section illustration",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "4:3",
+      "resolution": "1K",
+      "post_processing": "PNG 1184x880 converted to JPEG",
+      "prompt": "Abstract illustration of a small glowing gateway or portal frame made of smooth translucent glass, with soft light passing through it, set among calm flowing indigo and violet gradient forms on a deep navy background, minimal, elegant, hopeful mood. No text, no letters, no numbers, no logos, no user interface."
+    }
+  ]
+}

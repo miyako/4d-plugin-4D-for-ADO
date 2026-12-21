@@ -1,0 +1,130 @@
+---
+title: "Command reference: Field values"
+description: "read fields as 4D types, including Picture and BLOB — signatures, parameters and behavior of the DBGateway_* commands in this group."
+sidebar:
+  order: 3
+editUrl: false
+---
+
+The 9 commands of the *Field values* group, in manifest order. Parameter descriptions come from the 2004 reference guide; signatures reflect this implementation. Commands talk to a DBGateway service, not to the database directly — see [the user guide](../../docs/user-guide/) for connection strings, `DBGW_` attributes and the error codes.
+
+### `DBGateway_GetStringField`
+
+`DBGateway_GetStringField(selectID: Longint; fieldIndex: Longint; fieldValue: Text←)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `selectID` | Longint | → Select ID returned by DBGateway_Select |
+| `fieldIndex` | Longint | → Index number of the field |
+| `fieldValue` | Text | ← String value of the field |
+
+The DBGateway_GetStringField command retrieves the String value of the field passed in the fieldIndex parameter.
+
+### `DBGateway_GetTextField`
+
+`DBGateway_GetTextField(selectID: Longint; fieldIndex: Longint; fieldValue: Text←)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `selectID` | Longint | → Select ID returned by DBGateway_Select |
+| `fieldIndex` | Longint | → Index number of the field |
+| `fieldValue` | Text | ← Text value of the field |
+
+The DBGateway_GetTextField command retrieves the Text value of the field passed in the fieldIndex parameter.
+
+### `DBGateway_GetIntegerField`
+
+`DBGateway_GetIntegerField(selectID: Longint; fieldIndex: Longint; fieldValue: Integer←)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `selectID` | Longint | → Select ID returned by DBGateway_Select |
+| `fieldIndex` | Longint | → Index number of the field |
+| `fieldValue` | Integer | ← Integer value of the field |
+
+The DBGateway_GetIntegerField command retrieves the Integer value of the field passed in the fieldIndex parameter.
+
+### `DBGateway_GetRealField`
+
+`DBGateway_GetRealField(selectID: Longint; fieldIndex: Longint; fieldValue: Real←)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `selectID` | Longint | → Select ID returned by DBGateway_Select |
+| `fieldIndex` | Longint | → Index number of the field |
+| `fieldValue` | Real | ← Real value of the field |
+
+The DBGateway_GetRealField command retrieves the Real value of the field passed in the fieldIndex parameter.
+
+### `DBGateway_GetLongIntField`
+
+`DBGateway_GetLongIntField(selectID: Longint; fieldIndex: Longint; fieldValue: Longint←)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `selectID` | Longint | → Select ID returned by DBGateway_Select |
+| `fieldIndex` | Longint | → Index number of the field |
+| `fieldValue` | Longint | ← Longint value of the field |
+
+The DBGateway_GetLongIntField command retrieves the Longint value of the field passed in the fieldIndex parameter.
+
+### `DBGateway_GetPictureField`
+
+`DBGateway_GetPictureField(selectID: Longint; fieldIndex: Longint; fieldValue: Picture←)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `selectID` | Longint | → Select ID returned by DBGateway_Select |
+| `fieldIndex` | Longint | → Index number of the field |
+| `fieldValue` | Picture | ← Picture value of the field |
+
+The DBGateway_GetPictureField command retrieves the Picture value of the field passed in the fieldIndex parameter.
+
+### `DBGateway_GetBlobField`
+
+`DBGateway_GetBlobField(selectID: Longint; fieldIndex: Longint; fieldValue: Blob←)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `selectID` | Longint | → Select ID returned by DBGateway_Select |
+| `fieldIndex` | Longint | → Index number of the field |
+| `fieldValue` | Blob | ← Blob value of the field |
+
+The DBGateway_GetBlobField command retrieves the Blob value of the field passed in the fieldIndex parameter.
+
+### `DBGateway_GetDateField`
+
+`DBGateway_GetDateField(selectID: Longint; fieldIndex: Longint; value: Date←)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `selectID` | Longint | → Select ID returned by DBGateway_Select |
+| `fieldIndex` | Longint | → Index number of the field |
+| `value` | Date | ← Receives the field value as a 4D Date (the 2004 guide used separate day, month and year outputs). |
+
+The DBGateway_GetDateField command retrieves the day, month and year values of the field passed in the fieldIndex parameter.
+
+### `DBGateway_GetTimeField`
+
+`DBGateway_GetTimeField(selectID: Longint; fieldIndex: Longint; value: Time←)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `selectID` | Longint | → Select ID returned by DBGateway_Select |
+| `fieldIndex` | Longint | → Index number of the field |
+| `value` | Time | ← Receives the field value as a 4D Time, whole seconds (the 2004 guide used separate hour, minutes and seconds outputs; fractions are truncated — use GetTextField to keep them). |
+
+The DBGateway_GetTimeField command retrieves the hour, minutes and seconds values of the field passed in the fieldIndex parameter.
+
+## Reading values
+
+All getters take `(sel; index; outputs…)` with **zero-based** field indexes and
+write into the trailing parameter(s) — there is no function result.
+`DBGateway_GetDateField` and `DBGateway_GetTimeField` return a single 4D Date /
+Time (the 2004 guide split them into separate components).
+
+NULL gives the empty value of the variable's type unless
+`DBGW_NullPolicy=error` (error 1014). Numbers are range-checked: a value that
+does not fit gives error 1013. Binary columns must be read with
+`GetBlobField` / `GetPictureField`. When a getter fails the variable is left
+unchanged and the error is recorded on the connection.

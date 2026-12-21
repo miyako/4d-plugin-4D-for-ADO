@@ -1,0 +1,51 @@
+---
+// Starlight's footer (edit link, pagination), then the site's own footer on every page.
+import Default from '@astrojs/starlight/components/Footer.astro';
+import data from '../generated/site.json';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<Default><slot /></Default>
+<div class="site-footer">
+  <div class="cols">
+    <div>
+      <strong>4D for ADO (DBGateway)</strong>
+      <p>MIT licensed. Third-party components keep their own licences.</p>
+    </div>
+    <nav aria-label="Footer">
+      <a href={`${base}download/`}>Download</a>
+      <a href={`${base}docs/`}>Documentation</a>
+      <a href={data.github}>Source on GitHub</a>
+      <a href={`${data.github}/releases`}>Releases</a>
+      <a href={`${data.github}/issues`}>Issues</a>
+    </nav>
+  </div>
+  <p class="fine">
+    Decorative artwork on this site is AI-generated; see
+    <a href={`${data.github}/blob/main/site/src/assets/art/MANIFEST.json`}>its manifest</a>.
+    This project is not affiliated with Microsoft or the ODBC/OLE DB/ADO specifications' owners.
+  </p>
+</div>
+
+<style>
+  .site-footer {
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--sl-color-hairline);
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-3);
+  }
+  .cols {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+  }
+  .cols p { margin: 0.25rem 0 0; }
+  strong { color: var(--sl-color-white); }
+  nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: flex-start; }
+  a { color: var(--sl-color-gray-2); text-decoration: none; }
+  a:hover { color: var(--sl-color-accent-high); text-decoration: underline; }
+  .fine { margin-top: 1rem; font-size: var(--sl-text-xs); }
+  .fine a { text-decoration: underline; }
+</style>

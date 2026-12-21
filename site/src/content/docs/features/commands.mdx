@@ -1,0 +1,57 @@
+---
+title: The command set
+description: "All 27 DBGateway_* commands of the legacy 4D for ADO plug-in, grouped by function, with their registered signatures."
+---
+
+import { Image } from 'astro:assets';
+import art from '../../../assets/art/commands.jpg';
+
+<div class="ct-split">
+<div>
+The plug-in registers the same 27 commands as the 2003/2004 <em>4D for ADO</em>
+reference guide, in the <em>DBGateway</em> theme. Names, parameter order,
+zero-based field indexes, the <code>%n</code> parameter tags and the
+output-parameter convention are unchanged, so existing code keeps working.
+Every signature is in the <a href="../../reference/connection/">command
+reference</a>.
+</div>
+<Image src={art} alt="" class="ct-art" widths={[480, 800, 1184]} sizes="(min-width: 60rem) 36rem, 100vw" />
+</div>
+
+## Groups
+
+| Group | Commands |
+|---|---|
+| Connection | `DBGateway_Connect`, `DBGateway_Close`, `DBGateway_ErrorCode`, `DBGateway_ErrorString` |
+| Queries | `DBGateway_Select`, `DBGateway_Execute`, `DBGateway_FieldCount`, `DBGateway_FieldName`, `DBGateway_NextRow`, `DBGateway_CloseSelect` |
+| Field values | `DBGateway_GetStringField`, `DBGateway_GetTextField`, `DBGateway_GetIntegerField`, `DBGateway_GetLongIntField`, `DBGateway_GetRealField`, `DBGateway_GetDateField`, `DBGateway_GetTimeField`, `DBGateway_GetPictureField`, `DBGateway_GetBlobField` |
+| Bound parameters | `DBGateway_AddStringParameter`, `DBGateway_AddTextParameter`, `DBGateway_AddIntegerParameter`, `DBGateway_AddLongIntParameter`, `DBGateway_AddRealParameter`, `DBGateway_AddDateParameter`, `DBGateway_AddPictureParameter`, `DBGateway_AddBlobParameter` |
+
+## A complete round trip
+
+```4d
+var $conn; $sel : Integer
+var $name : Text
+var $id : Longint
+
+// "" = gateway on this machine (127.0.0.1:19790)
+$conn:=DBGateway_Connect(""; "Driver={PostgreSQL Unicode};Server=db;Database=sales;Uid=app;Pwd=...")
+If ($conn=0)
+	ALERT(DBGateway_ErrorString(0))
+	return
+End if
+
+DBGateway_AddTextParameter($conn; 1; "Smith")
+$sel:=DBGateway_Select($conn; "SELECT id, name FROM customers WHERE name = %1")
+While (DBGateway_NextRow($sel)=1)  // the first call moves to the first row
+	DBGateway_GetLongIntField($sel; 0; $id)   // field indexes start at 0
+	DBGateway_GetTextField($sel; 1; $name)
+End while
+DBGateway_CloseSelect($sel)
+DBGateway_Close($conn)
+```
+
+Parameters are bound by the driver — never pasted into the SQL — and cleared
+after each successful `Select` or `Execute`. The
+[user guide](../../docs/user-guide/) walks the whole workflow and the
+[command reference](../../reference/connection/) has every signature.

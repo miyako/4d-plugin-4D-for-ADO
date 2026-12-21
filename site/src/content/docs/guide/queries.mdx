@@ -1,0 +1,71 @@
+---
+title: Queries and results
+description: "Binding %n parameters, DBGateway_Select and DBGateway_Execute, iterating with DBGateway_NextRow and reading fields with the typed getters."
+---
+
+## Binding parameters
+
+Use `%1`, `%2`, … in the SQL and add a value for each tag before `Select` or
+`Execute`. Values are bound by the driver, never pasted into the SQL:
+
+```4d
+DBGateway_AddTextParameter($conn; 1; $name)      // Text
+DBGateway_AddStringParameter($conn; 2; $code)    // String
+DBGateway_AddIntegerParameter($conn; 3; $n)      // Integer range
+DBGateway_AddLongIntParameter($conn; 4; $big)    // Longint
+DBGateway_AddRealParameter($conn; 5; $ratio)     // Real
+DBGateway_AddDateParameter($conn; 6; $day)       // Date
+DBGateway_AddPictureParameter($conn; 7; $pict)   // Picture
+DBGateway_AddBlobParameter($conn; 8; $blob)      // BLOB
+```
+
+- `%n` inside string literals, quoted identifiers and comments is not a tag.
+- A tag can appear more than once; adding the same tag twice keeps the last
+  value. An unregistered tag fails with error 1015.
+- Parameters are cleared after a successful `Select`/`Execute` and kept after
+  a failure. An empty date (`!00-00-00!`) binds SQL NULL.
+- Don't mix tags with `?` markers in one statement.
+
+## Select and Execute
+
+`DBGateway_Select(connID; sql)` returns a selection ID (0 on failure).
+`DBGateway_Execute(connID; sql)` runs a statement with no result — its return
+value is unused, as in the manual; check `DBGateway_ErrorCode` afterwards if
+you need to know whether it ran.
+
+## Iterating
+
+```4d
+$fields:=DBGateway_FieldCount($sel)          // number of columns
+DBGateway_FieldName($sel; 0; $colName)       // zero-based index
+While (DBGateway_NextRow($sel)=1)            // 1 = row, 0 = end
+	DBGateway_GetLongIntField($sel; 0; $id)   // writes into $id
+	// … the other eight getters
+End while
+```
+
+`DBGateway_NextRow` returns 1 while rows remain and 0 at the end; the first
+call moves to the first row. Rows are fetched in pages (`DBGW_FetchRows`,
+default 100), so a large result does not sit in memory all at once.
+
+## Reading values
+
+The nine getters each write into trailing parameter(s), exactly as the 2004
+manual specifies — there is no function result:
+
+| Getter | Outputs |
+|---|---|
+| `DBGateway_GetStringField` / `DBGateway_GetTextField` | fieldValue (Text) |
+| `DBGateway_GetIntegerField` / `DBGateway_GetLongIntField` | fieldValue |
+| `DBGateway_GetRealField` | fieldValue (Real) |
+| `DBGateway_GetDateField` | value (Date — single output, not the 2004 day/month/year triple) |
+| `DBGateway_GetTimeField` | value (Time, whole seconds) |
+| `DBGateway_GetPictureField` | fieldValue (Picture) |
+| `DBGateway_GetBlobField` | fieldValue (BLOB) |
+
+On failure the variable is left unchanged and the error is recorded on the
+connection. NULL gives the empty value of the variable's type unless
+`DBGW_NullPolicy=error` (1014); numbers are range-checked (1013); binary
+columns must be read with `GetBlobField` / `GetPictureField`. See
+[Security](../../features/security/) and the
+[compatibility matrix](../../docs/compatibility/) for the details.

@@ -1,0 +1,40 @@
+---
+title: Test project
+description: "DBGateway-test: a 4D project plus a Rust integration suite that exercises the plugin, the gateway and real ODBC drivers — run headlessly by tool4d."
+---
+
+import data from '../../generated/site.json';
+import Icon from '../../components/Icon.astro';
+
+`plugin/DBGateway-test` is a 4D project that exercises the plug-in. CI runs it
+headlessly with `tool4d` (`startup_method: test_all`) on every change, on both
+macOS and Windows, against a live gateway and PostgreSQL; the Rust workspace
+adds protocol, gateway and plugin-harness tests.
+
+{data.available.testProject ? (
+  <div class="ct-actions">
+    <a class="ct-btn ct-btn-primary" href={`${data.github}/tree/main/plugin/DBGateway-test`}><Icon name="github" /> Open plugin/DBGateway-test</a>
+  </div>
+) : (
+  <p class="ct-soon">The test project is not in this checkout.</p>
+)}
+
+## What it covers
+
+- Plugin load, configuration and the offline command checks.
+- End to end through a real gateway and ODBC driver: connect, select,
+  parameters, typed getters, Unicode text, Blob, date/time, overflow and
+  backend errors.
+- On Windows CI, the same suite runs through the COM backends (ADO and OLE DB)
+  via the MSDASQL provider and psqlODBC.
+
+`test_all` is the entry point CI calls; it runs the suite and reports.
+
+## Running it
+
+Build the plug-in, install `DBGateway.bundle` into the project's `Plugins`
+folder, run a `dbgateway` service reachable from the project, and run
+`test_all`. The gateway and protocol layers are also tested natively on Linux,
+macOS and Windows — see the
+[compatibility matrix](../docs/compatibility/) and
+[test plan](../docs/test-plan/) for what that does and does not prove.

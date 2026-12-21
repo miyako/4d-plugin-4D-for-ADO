@@ -1,0 +1,14 @@
+# Written by scripts/sync-content.mjs from the repository on every build
+src/generated/
+src/content/docs/docs/user-guide.md
+src/content/docs/docs/administrator-guide.md
+src/content/docs/docs/compatibility.md
+src/content/docs/docs/troubleshooting.md
+src/content/docs/docs/design.md
+src/content/docs/docs/ambiguity-register.md
+src/content/docs/docs/test-plan.md
+public/downloads/
+public/docs/
+node_modules/
+dist/
+.astro/

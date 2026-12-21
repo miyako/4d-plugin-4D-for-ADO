@@ -1,0 +1,61 @@
+---
+title: Connecting
+description: "DBGateway_Connect's host and connection-string arguments, DBGW_ attributes, backends and TLS modes."
+---
+
+`DBGateway_Connect(host; connStr)` returns a connection ID (Longint) or **0 on
+failure**. Unlike the 2004 plug-in there is no separate "last connect
+failure" command — connection-less errors are read with handle 0:
+`DBGateway_ErrorCode(0)` / `DBGateway_ErrorString(0)`.
+
+## The host argument — which gateway
+
+| Form | Meaning |
+|---|---|
+| `""` | The gateway on this machine, `127.0.0.1:19790` |
+| `"server.example.com"`, `"server.example.com:20000"` | A remote gateway, default port 19790 |
+| `"[2001:db8::1]:19790"` | IPv6 |
+| `"tls://name"` / `"tcp://127.0.0.1"` | Force TLS or plaintext — plaintext is loopback-only |
+
+Non-loopback addresses **always** use TLS; there is no plaintext remote mode.
+
+## The connection string — which database
+
+`connStr` is your driver's own connection string, passed through unchanged.
+Add `DBGW_` attributes to control the plugin and gateway; they are removed
+before the string reaches the driver:
+
+| Attribute | Example | Meaning |
+|---|---|---|
+| `DBGW_Backend` | `odbc` | `odbc`, `oledb`, `ado`. Default: `ado` if the string has `Provider=`, else `odbc` |
+| `DBGW_LoginTimeout` | `15` | Database login timeout (s) |
+| `DBGW_CommandTimeout` | `60` | Statement timeout (s) |
+| `DBGW_AppName` | `Invoices` | Name in gateway logs |
+| `DBGW_NullPolicy` | `error` | Report NULL as error 1014 instead of empty values |
+| `DBGW_FetchRows` | `500` | Rows per round trip (1–10000, default 100) |
+| `DBGW_GatewayToken` | `...` | Gateway token (or env `DBGATEWAY_TOKEN`) |
+| `DBGW_GatewayTLS` | `require` | `auto`, `require`, `disable` |
+| `DBGW_GatewayCA` | `/path/ca.pem` | Private CA for the gateway certificate |
+| `DBGW_GatewayServerName` | `gw.internal` | Name expected in the certificate |
+| `DBGW_ClientCert`, `DBGW_ClientKey` | paths | Client certificate (mutual TLS) |
+| `DBGW_ConnectTimeout` | `5` | Time to reach the gateway (s, default 10) |
+| `DBGW_NetworkTimeout` | `300` | Time to wait for a gateway reply (s) |
+
+Misspelled `DBGW_` attributes are rejected with error 1009.
+
+## Backends
+
+- `Provider=…` strings select the **ADO** backend on Windows; `DBGW_Backend=oledb`
+  uses the same string through OLE DB directly (which supports cancellation).
+- Everything else uses **ODBC**, on Windows and macOS.
+- OLE DB and ADO exist only on a Windows gateway; on macOS they fail with 1025.
+
+```4d
+$conn:=DBGateway_Connect("db-gw.internal"; "Provider=MSOLEDBSQL;Server=db1;Database=sales;Integrated Security=SSPI;DBGW_Backend=oledb;DBGW_GatewayToken=" + $token)
+```
+
+## Closing
+
+`DBGateway_Close(connID)` closes the connection **and every selection it
+owns**; repeated or invalid closes are safe. `DBGateway_CloseSelect(selID)`
+releases one selection.

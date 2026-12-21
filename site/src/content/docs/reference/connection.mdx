@@ -1,0 +1,71 @@
+---
+title: "Command reference: Connection"
+description: "connect, inspect and close gateway sessions — signatures, parameters and behavior of the DBGateway_* commands in this group."
+sidebar:
+  order: 1
+editUrl: false
+---
+
+The 4 commands of the *Connection* group, in manifest order. Parameter descriptions come from the 2004 reference guide; signatures reflect this implementation. Commands talk to a DBGateway service, not to the database directly — see [the user guide](../../docs/user-guide/) for connection strings, `DBGW_` attributes and the error codes.
+
+### `DBGateway_Connect`
+
+`DBGateway_Connect(host: Text; connStr: Text) : Longint`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `host` | Text | → DNS Server name or IP Number |
+| `connStr` | Text | → ADO connection string |
+
+**Returns:** Connection ID that is used by other calls
+
+The DBGateway_Connect command returns a Longint containing the connection ID used by other calls. The address passed to the function for the server location supports both DNS names, as well as numeric (x.x.x.x) IP addresses.
+
+### `DBGateway_Close`
+
+`DBGateway_Close(connID: Longint)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `connID` | Longint | → Connection ID returned by DBGateway_Connect |
+
+The DBGateway_Close command closes the connection session referenced by the connID parameter.
+
+### `DBGateway_ErrorCode`
+
+`DBGateway_ErrorCode(connID: Longint) : Longint`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `connID` | Longint | → Connection ID returned by DBGateway_Connect |
+
+**Returns:** Error code (where 0 means no error)
+
+The DBGateway_ErrorCode command returns the code of the last error that occurred in the connection session referenced by the connID parameter. If no error occurred, the command returns 0.
+
+### `DBGateway_ErrorString`
+
+`DBGateway_ErrorString(connID: Longint) : Text`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `connID` | Longint | → Connection ID returned by DBGateway_Connect |
+
+**Returns:** Error message returned by DB Engine
+
+The DBGateway_ErrorString command returns the last error message that occurred in the connection session referenced by the connID parameter. The String returned represents the ADO error message returned by the DB engine (where an empty string means no error has occurred).
+
+## Connecting through the gateway
+
+Commands never talk to the database directly: `DBGateway_Connect(host;
+connStr)` opens a session on a **DBGateway service**, which owns the ODBC,
+OLE DB or ADO driver. `host` is `""` for the gateway on this machine
+(127.0.0.1:19790), `"name"`, `"name:port"`, `"[v6]:port"`, or a `tls://` /
+`tcp://` scheme — non-loopback addresses always use TLS.
+
+`connStr` is your driver's connection string passed through unchanged, plus
+optional `DBGW_` attributes (`DBGW_Backend`, `DBGW_CommandTimeout`,
+`DBGW_GatewayToken`, …) that are stripped before it reaches the driver — see
+[the user guide](../../docs/user-guide/). It returns a connection ID, or 0 on
+failure; read `DBGateway_ErrorCode(0)` / `DBGateway_ErrorString(0)` for
+connection-less errors.

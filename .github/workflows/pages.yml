@@ -1,0 +1,64 @@
+# Feature site: builds site/ (Astro + Starlight) and deploys it to GitHub Pages.
+#
+# Hand-owned consumer workflow (declared in .github/plugin-pipeline.json "consumer_workflows"):
+# the pipeline generator never writes it. It never builds, signs or publishes the plugin; it only
+# renders the static site.
+#
+# Manual only: run it from the Actions tab once the repository's Pages source is "GitHub Actions".
+name: Site
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Install
+        working-directory: site
+        run: npm ci
+
+      - name: Build (fails on a broken internal link or a missing image)
+        working-directory: site
+        env:
+          SITE_ORIGIN: ${{ steps.pages.outputs.origin }}
+          SITE_BASE: ${{ steps.pages.outputs.base_path }}
+          # Read-only use: the latest published release, for the download buttons.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run build
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

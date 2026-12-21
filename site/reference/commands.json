@@ -1,0 +1,689 @@
+[
+ {
+  "name": "DBGateway_Connect",
+  "signature": "DBGateway_Connect (host; connStr) → Longint",
+  "return": "Longint",
+  "params": [
+   {
+    "name": "host",
+    "type": "String",
+    "dir": "→",
+    "desc": "DNS Server name or IP Number"
+   },
+   {
+    "name": "connStr",
+    "type": "String",
+    "dir": "→",
+    "desc": "ADO connection string"
+   }
+  ],
+  "result": {
+   "type": "Longint",
+   "dir": "←",
+   "desc": "Connection ID that is used by other calls"
+  },
+  "description": "The DBGateway_Connect command returns a Longint containing the connection ID used by other calls. The address passed to the function for the server location supports both DNS names, as well as numeric (x.x.x.x) IP addresses."
+ },
+ {
+  "name": "DBGateway_Close",
+  "signature": "DBGateway_Close (connID)",
+  "return": null,
+  "params": [
+   {
+    "name": "connID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Connection ID returned by DBGateway_Connect"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_Close command closes the connection session referenced by the connID parameter."
+ },
+ {
+  "name": "DBGateway_ErrorCode",
+  "signature": "DBGateway_ErrorCode (connID) → Longint",
+  "return": "Longint",
+  "params": [
+   {
+    "name": "connID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Connection ID returned by DBGateway_Connect"
+   }
+  ],
+  "result": {
+   "type": "Longint",
+   "dir": "←",
+   "desc": "Error code (where 0 means no error)"
+  },
+  "description": "The DBGateway_ErrorCode command returns the code of the last error that occurred in the connection session referenced by the connID parameter. If no error occurred, the command returns 0."
+ },
+ {
+  "name": "DBGateway_ErrorString",
+  "signature": "DBGateway_ErrorString (connID) → String",
+  "return": "String",
+  "params": [
+   {
+    "name": "connID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Connection ID returned by DBGateway_Connect"
+   }
+  ],
+  "result": {
+   "type": "String",
+   "dir": "←",
+   "desc": "Error message returned by DB Engine"
+  },
+  "description": "The DBGateway_ErrorString command returns the last error message that occurred in the connection session referenced by the connID parameter. The String returned represents the ADO error message returned by the DB engine (where an empty string means no error has occurred)."
+ },
+ {
+  "name": "DBGateway_Select",
+  "signature": "DBGateway_Select (connID; sqlQuery) → Longint",
+  "return": "Longint",
+  "params": [
+   {
+    "name": "connID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Connection ID returned by DBGateway_Connect"
+   },
+   {
+    "name": "sqlQuery",
+    "type": "Text",
+    "dir": "→",
+    "desc": "SQL Query (SELECT..., SHOW..., DESCRIBE...)"
+   }
+  ],
+  "result": {
+   "type": "Longint",
+   "dir": "←",
+   "desc": "Select ID that is used by selection-related methods"
+  },
+  "description": "The DBGateway_Select command handles SQL statements that return data (such as \"SELECT * FROM myTable\"). It returns a Longint representing the resultant data set."
+ },
+ {
+  "name": "DBGateway_Execute",
+  "signature": "DBGateway_Execute (connID; sqlQuery)",
+  "return": null,
+  "params": [
+   {
+    "name": "connID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Connection ID returned by DBGateway_Connect"
+   },
+   {
+    "name": "sqlQuery",
+    "type": "Text",
+    "dir": "→",
+    "desc": "SQL Query (INSERT..., UPDATE..., CREATE TABLE...)"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_Execute command executes a SQL statement that is not supposed to return a data set (inserting records, updating records, deleting records, etc.)."
+ },
+ {
+  "name": "DBGateway_FieldCount",
+  "signature": "DBGateway_FieldCount (selectID) → Integer",
+  "return": "Integer",
+  "params": [
+   {
+    "name": "selectID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Select ID returned by DBGateway_Select"
+   }
+  ],
+  "result": {
+   "type": "Integer",
+   "dir": "←",
+   "desc": "Number of fields in selection cursor"
+  },
+  "description": "The DBGateway_FieldCount command retrieves the number of fields contained in the result set referenced by selectID."
+ },
+ {
+  "name": "DBGateway_FieldName",
+  "signature": "DBGateway_FieldName (selectID; fieldIndex; fieldName)",
+  "return": null,
+  "params": [
+   {
+    "name": "selectID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Select ID returned by DBGateway_Select"
+   },
+   {
+    "name": "fieldIndex",
+    "type": "Integer",
+    "dir": "→",
+    "desc": "Index number of the field"
+   },
+   {
+    "name": "fieldName",
+    "type": "String",
+    "dir": "←",
+    "desc": "Name of the field"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_FieldName command retrieves the column name for a particular field."
+ },
+ {
+  "name": "DBGateway_NextRow",
+  "signature": "DBGateway_NextRow (selectID) → Integer",
+  "return": "Integer",
+  "params": [
+   {
+    "name": "selectID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Select ID returned by DBGateway_Select"
+   }
+  ],
+  "result": {
+   "type": "Integer",
+   "dir": "←",
+   "desc": "1 if moved to next row; 0 if there is no next row"
+  },
+  "description": "The DBGateway_NextRow command advances through the rows of the result. It also needs to be called to move onto the first row of the result (if it exists)."
+ },
+ {
+  "name": "DBGateway_GetStringField",
+  "signature": "DBGateway_GetStringField (selectID; fieldIndex; fieldValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "selectID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Select ID returned by DBGateway_Select"
+   },
+   {
+    "name": "fieldIndex",
+    "type": "Integer",
+    "dir": "→",
+    "desc": "Index number of the field"
+   },
+   {
+    "name": "fieldValue",
+    "type": "String",
+    "dir": "←",
+    "desc": "String value of the field"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_GetStringField command retrieves the String value of the field passed in the fieldIndex parameter."
+ },
+ {
+  "name": "DBGateway_GetTextField",
+  "signature": "DBGateway_GetTextField (selectID; fieldIndex; fieldValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "selectID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Select ID returned by DBGateway_Select"
+   },
+   {
+    "name": "fieldIndex",
+    "type": "Integer",
+    "dir": "→",
+    "desc": "Index number of the field"
+   },
+   {
+    "name": "fieldValue",
+    "type": "Text",
+    "dir": "←",
+    "desc": "Text value of the field"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_GetTextField command retrieves the Text value of the field passed in the fieldIndex parameter."
+ },
+ {
+  "name": "DBGateway_GetIntegerField",
+  "signature": "DBGateway_GetIntegerField (selectID; fieldIndex; fieldValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "selectID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Select ID returned by DBGateway_Select"
+   },
+   {
+    "name": "fieldIndex",
+    "type": "Integer",
+    "dir": "→",
+    "desc": "Index number of the field"
+   },
+   {
+    "name": "fieldValue",
+    "type": "Integer",
+    "dir": "←",
+    "desc": "Integer value of the field"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_GetIntegerField command retrieves the Integer value of the field passed in the fieldIndex parameter."
+ },
+ {
+  "name": "DBGateway_GetRealField",
+  "signature": "DBGateway_GetRealField (selectID; fieldIndex; fieldValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "selectID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Select ID returned by DBGateway_Select"
+   },
+   {
+    "name": "fieldIndex",
+    "type": "Integer",
+    "dir": "→",
+    "desc": "Index number of the field"
+   },
+   {
+    "name": "fieldValue",
+    "type": "Real",
+    "dir": "←",
+    "desc": "Real value of the field"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_GetRealField command retrieves the Real value of the field passed in the fieldIndex parameter."
+ },
+ {
+  "name": "DBGateway_GetLongIntField",
+  "signature": "DBGateway_GetLongIntField (selectID; fieldIndex; fieldValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "selectID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Select ID returned by DBGateway_Select"
+   },
+   {
+    "name": "fieldIndex",
+    "type": "Integer",
+    "dir": "→",
+    "desc": "Index number of the field"
+   },
+   {
+    "name": "fieldValue",
+    "type": "Longint",
+    "dir": "←",
+    "desc": "Longint value of the field"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_GetLongIntField command retrieves the Longint value of the field passed in the fieldIndex parameter."
+ },
+ {
+  "name": "DBGateway_GetPictureField",
+  "signature": "DBGateway_GetPictureField (selectID; fieldIndex; fieldValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "selectID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Select ID returned by DBGateway_Select"
+   },
+   {
+    "name": "fieldIndex",
+    "type": "Integer",
+    "dir": "→",
+    "desc": "Index number of the field"
+   },
+   {
+    "name": "fieldValue",
+    "type": "Picture",
+    "dir": "←",
+    "desc": "Picture value of the field"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_GetPictureField command retrieves the Picture value of the field passed in the fieldIndex parameter."
+ },
+ {
+  "name": "DBGateway_GetBlobField",
+  "signature": "DBGateway_GetBlobField (selectID; fieldIndex; fieldValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "selectID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Select ID returned by DBGateway_Select"
+   },
+   {
+    "name": "fieldIndex",
+    "type": "Integer",
+    "dir": "→",
+    "desc": "Index number of the field"
+   },
+   {
+    "name": "fieldValue",
+    "type": "Blob",
+    "dir": "←",
+    "desc": "Blob value of the field"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_GetBlobField command retrieves the Blob value of the field passed in the fieldIndex parameter."
+ },
+ {
+  "name": "DBGateway_GetDateField",
+  "signature": "DBGateway_GetDateField (selectID; fieldIndex; day; month; year)",
+  "return": null,
+  "params": [
+   {
+    "name": "selectID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Select ID returned by DBGateway_Select"
+   },
+   {
+    "name": "fieldIndex",
+    "type": "Integer",
+    "dir": "→",
+    "desc": "Index number of the field"
+   },
+   {
+    "name": "day",
+    "type": "Integer",
+    "dir": "←",
+    "desc": "Day value of the date field"
+   },
+   {
+    "name": "month",
+    "type": "Integer",
+    "dir": "←",
+    "desc": "Month value of the date field"
+   },
+   {
+    "name": "year",
+    "type": "Integer",
+    "dir": "←",
+    "desc": "Year value of the date field"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_GetDateField command retrieves the day, month and year values of the field passed in the fieldIndex parameter."
+ },
+ {
+  "name": "DBGateway_GetTimeField",
+  "signature": "DBGateway_GetTimeField (selectID; fieldIndex; hour; minutes; seconds)",
+  "return": null,
+  "params": [
+   {
+    "name": "selectID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Select ID returned by DBGateway_Select"
+   },
+   {
+    "name": "fieldIndex",
+    "type": "Integer",
+    "dir": "→",
+    "desc": "Index number of the field"
+   },
+   {
+    "name": "hour",
+    "type": "Integer",
+    "dir": "←",
+    "desc": "Hour value of the time field"
+   },
+   {
+    "name": "minutes",
+    "type": "Integer",
+    "dir": "←",
+    "desc": "Minutes value of the time field"
+   },
+   {
+    "name": "seconds",
+    "type": "Integer",
+    "dir": "←",
+    "desc": "Seconds value of the time field"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_GetTimeField command retrieves the hour, minutes and seconds values of the field passed in the fieldIndex parameter."
+ },
+ {
+  "name": "DBGateway_CloseSelect",
+  "signature": "DBGateway_CloseSelect (selectID)",
+  "return": null,
+  "params": [
+   {
+    "name": "selectID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Select ID returned by DBGateway_Select"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_CloseSelect command closes the result set (DB cursor) opened by"
+ },
+ {
+  "name": "DBGateway_AddStringParameter",
+  "signature": "DBGateway_AddStringParameter (connID; tagIndex; paramValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "connID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Connection ID returned by DBGateway_Connect"
+   },
+   {
+    "name": "tagIndex",
+    "type": "String",
+    "dir": "→",
+    "desc": "Tag which will be replaced in the SQL query"
+   },
+   {
+    "name": "paramValue",
+    "type": "String",
+    "dir": "→",
+    "desc": "String value to be substituted for the tag"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_AddStringParameter command replaces a tag (tagIndex) with a String (paramValue) that you can use from your SQL query instead of the value itself."
+ },
+ {
+  "name": "DBGateway_AddIntegerParameter",
+  "signature": "DBGateway_AddIntegerParameter (connID; tagIndex; paramValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "connID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Connection ID returned by DBGateway_Connect"
+   },
+   {
+    "name": "tagIndex",
+    "type": "String",
+    "dir": "→",
+    "desc": "Tag which will be replaced in the SQL query"
+   },
+   {
+    "name": "paramValue",
+    "type": "Integer",
+    "dir": "→",
+    "desc": "Integer value to substituted for the tag"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_AddIntegerParameter command replaces a tag (tagIndex) with an Integer (paramValue) that you can use from your SQL query instead of the value itself."
+ },
+ {
+  "name": "DBGateway_AddTextParameter",
+  "signature": "DBGateway_AddTextParameter (connID; tagIndex; paramValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "connID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Connection ID returned by DBGateway_Connect"
+   },
+   {
+    "name": "tagIndex",
+    "type": "String",
+    "dir": "→",
+    "desc": "Tag which will be replaced in the SQL query"
+   },
+   {
+    "name": "paramValue",
+    "type": "Text",
+    "dir": "→",
+    "desc": "Text value to be substituted for the tag"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_AddTextParameter command replaces a tag (tagIndex) with a Text (paramValue) that you can use from your SQL query instead of the value itself."
+ },
+ {
+  "name": "DBGateway_AddLongIntParameter",
+  "signature": "DBGateway_AddLongIntParameter (connID; tagIndex; paramValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "connID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Connection ID returned by DBGateway_Connect"
+   },
+   {
+    "name": "tagIndex",
+    "type": "String",
+    "dir": "→",
+    "desc": "Tag which will be replaced in the SQL query"
+   },
+   {
+    "name": "paramValue",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Longint value to substituted for the tag"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_AddLongIntParameter command replaces a tag (tagIndex) with a Longint (paramValue) that you can use from your SQL query instead of the value itself."
+ },
+ {
+  "name": "DBGateway_AddRealParameter",
+  "signature": "DBGateway_AddRealParameter (connID; tagIndex; paramValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "connID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Connection ID returned by DBGateway_Connect"
+   },
+   {
+    "name": "tagIndex",
+    "type": "String",
+    "dir": "→",
+    "desc": "Tag which will be replaced in the SQL query"
+   },
+   {
+    "name": "paramValue",
+    "type": "Real",
+    "dir": "→",
+    "desc": "Real value to substituted for the tag"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_AddRealParameter command replaces a tag (tagIndex) with a Real (paramValue) that you can use from your SQL query instead of the value itself itself."
+ },
+ {
+  "name": "DBGateway_AddDateParameter",
+  "signature": "DBGateway_AddDateParameter (connID; tagIndex; paramValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "connID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Connection ID returned by DBGateway_Connect"
+   },
+   {
+    "name": "tagIndex",
+    "type": "String",
+    "dir": "→",
+    "desc": "Tag which will be replaced in the SQL query"
+   },
+   {
+    "name": "paramValue",
+    "type": "Date",
+    "dir": "→",
+    "desc": "Date value to substituted for the tag"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_AddDateParameter command replaces a tag (tagIndex) with a Date (paramValue) that you can use from your SQL query instead of the value itself."
+ },
+ {
+  "name": "DBGateway_AddPictureParameter",
+  "signature": "DBGateway_AddPictureParameter (connID; tagIndex; paramValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "connID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Connection ID returned by DBGateway_Connect"
+   },
+   {
+    "name": "tagIndex",
+    "type": "String",
+    "dir": "→",
+    "desc": "Tag which will be replaced in the SQL query"
+   },
+   {
+    "name": "paramValue",
+    "type": "Picture",
+    "dir": "→",
+    "desc": "Picture value to substituted for the tag"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_AddPictureParameter command replaces a tag (tagIndex) with a Picture (paramValue) that you can use from your SQL query instead of the value itself."
+ },
+ {
+  "name": "DBGateway_AddBlobParameter",
+  "signature": "DBGateway_AddBlobParameter (connID; tagIndex; paramValue)",
+  "return": null,
+  "params": [
+   {
+    "name": "connID",
+    "type": "Longint",
+    "dir": "→",
+    "desc": "Connection ID returned by DBGateway_Connect"
+   },
+   {
+    "name": "tagIndex",
+    "type": "String",
+    "dir": "→",
+    "desc": "Tag which will be replaced in the SQL query"
+   },
+   {
+    "name": "paramValue",
+    "type": "Blob",
+    "dir": "→",
+    "desc": "Blob value to substituted for the tag"
+   }
+  ],
+  "result": null,
+  "description": "The DBGateway_AddBlobParameter command replaces a tag (tagIndex) with a Blob (paramValue) that you can use from your SQL query instead of the value itself."
+ }
+]

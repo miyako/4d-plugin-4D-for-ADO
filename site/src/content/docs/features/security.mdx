@@ -1,0 +1,59 @@
+---
+title: Security
+description: "TLS and token or mutual-TLS authentication for remote gateways, secret redaction in logs, bound parameters, and the honest limits of each layer."
+---
+
+import { Image } from 'astro:assets';
+import art from '../../../assets/art/security.jpg';
+
+<div class="ct-split">
+<div>
+Values you register with <code>DBGateway_Add*Parameter</code> are bound by the
+ driver — the SQL text never contains your data, which removes the classic
+injection path for values.
+</div>
+<Image src={art} alt="" class="ct-art" widths={[480, 800, 1184]} sizes="(min-width: 60rem) 36rem, 100vw" />
+</div>
+
+## Injection safety
+
+```4d
+// Safe: %1 is a bound parameter
+DBGateway_AddTextParameter($conn; 1; $userInput)
+$sel:=DBGateway_Select($conn; "SELECT * FROM users WHERE name = %1")
+```
+
+```4d
+// Unsafe: never concatenate untrusted text into SQL
+DBGateway_Select($conn; "SELECT * FROM users WHERE name = '" + $userInput + "'")
+```
+
+`%n` tags inside string literals, quoted identifiers and comments are not
+parameters, so a `%` in your data cannot create a placeholder.
+
+## Gateway transport security
+
+- **Local mode is loopback only** — `""` and `127.0.0.1`/`::1` addresses never
+  leave the machine, and plaintext `tcp://` is accepted only for loopback.
+- **Remote mode always uses TLS.** Authenticate with a shared token
+  (`DBGW_GatewayToken`, compared in constant time) or mutual TLS
+  (`DBGW_ClientCert` / `DBGW_ClientKey`), and pin the gateway's certificate
+  with `DBGW_GatewayCA` / `DBGW_GatewayServerName` when you need a private CA.
+- **Secrets are redacted** — gateway logs never contain tokens, passwords or
+  connection-string credentials.
+
+## Credentials
+
+Database credentials live in the connection string you pass to
+`DBGateway_Connect`; `DBGW_` attributes are stripped before the string reaches
+the driver. The gateway process is the trust boundary: run it under a
+dedicated low-privilege account and keep its config file protected — see the
+[administrator guide](../../docs/administrator-guide/).
+
+## What is and is not claimed
+
+The [compatibility matrix](../../docs/compatibility/) lists only
+combinations actually tested. ADO cancellation is reported as unsupported
+(synchronous execution); OLE DB supports it through `ICommand::Cancel`.
+Database vendor drivers are not bundled and their own security posture
+applies.

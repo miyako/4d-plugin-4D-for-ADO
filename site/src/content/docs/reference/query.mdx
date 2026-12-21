@@ -1,0 +1,91 @@
+---
+title: "Command reference: Queries"
+description: "run statements and iterate results — signatures, parameters and behavior of the DBGateway_* commands in this group."
+sidebar:
+  order: 2
+editUrl: false
+---
+
+The 6 commands of the *Queries* group, in manifest order. Parameter descriptions come from the 2004 reference guide; signatures reflect this implementation. Commands talk to a DBGateway service, not to the database directly — see [the user guide](../../docs/user-guide/) for connection strings, `DBGW_` attributes and the error codes.
+
+### `DBGateway_Select`
+
+`DBGateway_Select(connID: Longint; sqlQuery: Text) : Longint`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `connID` | Longint | → Connection ID returned by DBGateway_Connect |
+| `sqlQuery` | Text | → SQL Query (SELECT..., SHOW..., DESCRIBE...) |
+
+**Returns:** Select ID that is used by selection-related methods
+
+The DBGateway_Select command handles SQL statements that return data (such as "SELECT * FROM myTable"). It returns a Longint representing the resultant data set.
+
+### `DBGateway_Execute`
+
+`DBGateway_Execute(connID: Longint; sqlQuery: Text)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `connID` | Longint | → Connection ID returned by DBGateway_Connect |
+| `sqlQuery` | Text | → SQL Query (INSERT..., UPDATE..., CREATE TABLE...) |
+
+The DBGateway_Execute command executes a SQL statement that is not supposed to return a data set (inserting records, updating records, deleting records, etc.).
+
+### `DBGateway_FieldCount`
+
+`DBGateway_FieldCount(selectID: Longint) : Longint`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `selectID` | Longint | → Select ID returned by DBGateway_Select |
+
+**Returns:** Number of fields in selection cursor
+
+The DBGateway_FieldCount command retrieves the number of fields contained in the result set referenced by selectID.
+
+### `DBGateway_FieldName`
+
+`DBGateway_FieldName(selectID: Longint; fieldIndex: Longint; fieldName: Text←)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `selectID` | Longint | → Select ID returned by DBGateway_Select |
+| `fieldIndex` | Longint | → Index number of the field |
+| `fieldName` | Text | ← Name of the field |
+
+The DBGateway_FieldName command retrieves the column name for a particular field.
+
+### `DBGateway_NextRow`
+
+`DBGateway_NextRow(selectID: Longint) : Longint`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `selectID` | Longint | → Select ID returned by DBGateway_Select |
+
+**Returns:** 1 if moved to next row; 0 if there is no next row
+
+The DBGateway_NextRow command advances through the rows of the result. It also needs to be called to move onto the first row of the result (if it exists).
+
+### `DBGateway_CloseSelect`
+
+`DBGateway_CloseSelect(selectID: Longint)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `selectID` | Longint | → Select ID returned by DBGateway_Select |
+
+The DBGateway_CloseSelect command closes the result set (DB cursor) opened by
+
+## Results and errors
+
+`DBGateway_Select` returns a selection ID (0 on failure); rows are fetched in
+pages (`DBGW_FetchRows`, default 100) so memory stays bounded. `DBGateway_Execute`
+runs a statement without a result. `DBGateway_CloseSelect` releases a
+selection; `DBGateway_Close` closes the connection and every selection it owns.
+
+Errors are reported through `DBGateway_ErrorCode` / `DBGateway_ErrorString` on
+the connection — there are no per-command status returns. Codes are the
+`DBGW_ERR_*` constants (1001–1026); database errors carry the driver's own
+message and SQLSTATE in the error string.

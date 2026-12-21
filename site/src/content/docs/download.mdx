@@ -1,0 +1,60 @@
+---
+title: Download
+description: "Download 4D for ADO (DBGateway) for macOS and Windows, the gateway service, and the test project."
+---
+
+import Downloads from '../../components/Downloads.astro';
+import data from '../../generated/site.json';
+
+<Downloads />
+
+## What is in a release
+
+Each release on GitHub has a ZIP (and a notarized DMG on macOS) with:
+
+- `DBGateway.bundle`: the plug-in — a universal binary for macOS (Apple silicon
+  and Intel) and an x64 plugin for Windows.
+- `SHA256SUMS` checksums.
+- `THIRD-PARTY-NOTICES/` and `THIRD-PARTY.json`: the license notices of the
+  bundled client library.
+
+The macOS code is signed with a Developer ID and notarized by Apple; the
+Windows code is signed with Authenticode and timestamped. Check the downloaded
+file against `SHA256SUMS` before you install it:
+
+```sh
+shasum -a 256 -c SHA256SUMS --ignore-missing
+```
+
+## The gateway service
+
+The plug-in needs a `dbgateway` service where the database drivers live — the
+same machine as 4D for local mode, or a server for remote mode. Gateway
+binaries are built by the same pipeline; see the
+[administrator guide](../docs/administrator-guide/) for install and
+configuration, and the repository's `packaging/` folder for the example
+config and launchd job.
+
+## Installing
+
+1. If the original *4D for ADO* plug-in is installed, remove it from every
+   `Plugins` folder — both register the same command names.
+2. Copy `DBGateway.bundle` into your database's `Plugins` folder and restart
+   4D. The commands appear in the *DBGateway* theme.
+
+## Requirements
+
+- 4D v21 or later (`compatibilityVersion` 2101).
+- macOS 11 or later (Apple silicon and Intel), or Windows 10/11 x64 — for both
+  the plugin and the gateway.
+- An ODBC driver (or, on Windows, an OLE DB/ADO provider) for your database,
+  installed on the gateway machine.
+
+## Status
+
+This is the first release line. See the
+[compatibility matrix](../docs/compatibility/) for exactly which platforms,
+backends and drivers are tested — and the
+[administrator guide](../docs/administrator-guide/) for what "tested" covers.
+
+All releases are on <a href={`${data.github}/releases`}>GitHub Releases</a>.

@@ -1,0 +1,80 @@
+---
+title: User guide
+description: "How to use 4D for ADO (DBGateway): connect through the gateway, bind %n parameters, run queries, iterate results and handle errors."
+sidebar:
+  order: 0
+  label: Overview
+---
+
+import Icon from '../../../components/Icon.astro';
+import { href } from '../../../components/url';
+
+The plug-in gives 4D code access to databases through the `DBGateway_*`
+commands of the 2003/2004 plug-in, unchanged — but the commands talk to a
+**DBGateway service**, not to a driver inside 4D. This guide walks through the
+workflow; the [command reference](../reference/connection/) has every
+signature and the [user guide](../docs/user-guide/) in the Docs section is the
+repository's own document.
+
+Every session follows the same shape:
+
+1. **Connect** — `DBGateway_Connect(host; connStr)` returns a connection ID,
+   or 0 on failure.
+2. **Bind** — `DBGateway_Add*Parameter` registers `%n` values on the
+   connection.
+3. **Execute** — `DBGateway_Select` returns a select ID; `DBGateway_Execute`
+   runs a statement with no result.
+4. **Iterate** — `DBGateway_NextRow` walks rows; the getters read the current
+   one.
+5. **Close** — `DBGateway_CloseSelect`, then `DBGateway_Close`.
+
+```4d
+var $conn; $sel : Integer
+var $name : Text
+var $id : Longint
+
+$conn:=DBGateway_Connect(""; "Driver={PostgreSQL Unicode};Server=db;Database=sales;Uid=app;Pwd=...")
+If ($conn=0)
+	ALERT(DBGateway_ErrorString(0))
+	return
+End if
+
+DBGateway_AddTextParameter($conn; 1; "Smith")
+$sel:=DBGateway_Select($conn; "SELECT id, name FROM customers WHERE name = %1")
+While (DBGateway_NextRow($sel)=1)
+	DBGateway_GetLongIntField($sel; 0; $id)
+	DBGateway_GetTextField($sel; 1; $name)
+End while
+DBGateway_CloseSelect($sel)
+DBGateway_Close($conn)
+```
+
+## Topics
+
+<div class="ct-grid">
+  <a class="ct-card" href={href('guide/connecting/')}>
+    <span class="ct-icon"><Icon name="globe" /></span>
+    <h3>Connecting</h3>
+    <p>The host argument, connection strings, DBGW_ attributes and TLS.</p>
+  </a>
+  <a class="ct-card" href={href('guide/queries/')}>
+    <span class="ct-icon"><Icon name="database" /></span>
+    <h3>Queries and results</h3>
+    <p>%n parameters, selects and executes, cursors and the typed getters.</p>
+  </a>
+  <a class="ct-card" href={href('guide/errors/')}>
+    <span class="ct-icon"><Icon name="shield" /></span>
+    <h3>Errors</h3>
+    <p>DBGW_ERR_* codes, error strings, and the differences that matter when porting.</p>
+  </a>
+</div>
+
+## Ground rules
+
+- All commands run in **cooperative processes** only (`threadSafe: false`).
+- Field indexes are **zero-based** (`0…FieldCount-1`).
+- `DBGateway_GetDateField` / `GetTimeField` return a single 4D Date / Time —
+  the 2004 guide's separate day/month/year outputs are not used.
+- Connection and selection IDs are per-connection handles returned by the
+  gateway; invalid or stale IDs return errors, never crash.
+- Getters write their value into output parameters, as in the 2004 manual.

@@ -1,0 +1,42 @@
+---
+// The download options: the release, the brochure (when docs/brochure has it) and the test project.
+import Icon from './Icon.astro';
+import { href } from './url';
+import data from '../generated/site.json';
+const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`;
+const testProject = `${data.github}/tree/main/plugin/DBGateway-test`;
+---
+<div class="ct-grid">
+  <a class="ct-card" href={data.release}>
+    <span class="ct-icon"><Icon name="download" /></span>
+    <h3>{data.releaseVersion ? `4D for ADO (DBGateway) ${data.releaseVersion}` : '4D for ADO (DBGateway), latest release'}</h3>
+    <p><code>DBGateway.bundle</code> for macOS and Windows, signed and notarized, with SHA-256 checksums.
+    {data.releaseVersion !== data.version && <>Version {data.version} is in preparation.</>}</p>
+  </a>
+  {data.available.brochure ? (
+    <a class="ct-card" href={href('downloads/dbgateway-brochure.pdf')} download>
+      <span class="ct-icon"><Icon name="file" /></span>
+      <h3>Product brochure</h3>
+      <p>Features and requirements on a few pages. PDF, {mb(data.brochureSize)}.</p>
+    </a>
+  ) : (
+    <div class="ct-card" aria-disabled="true">
+      <span class="ct-icon"><Icon name="file" /></span>
+      <h3>Product brochure</h3>
+      <p>Coming soon: a printable PDF of features and requirements.</p>
+    </div>
+  )}
+  {data.available.testProject ? (
+    <a class="ct-card" href={testProject}>
+      <span class="ct-icon"><Icon name="compass" /></span>
+      <h3>Test project</h3>
+      <p>A 4D project that exercises the plugin against a live gateway and database, run by tool4d.</p>
+    </a>
+  ) : (
+    <a class="ct-card" href={href('test-project/')}>
+      <span class="ct-icon"><Icon name="compass" /></span>
+      <h3>Test project</h3>
+      <p>A 4D project that exercises every command against a live server. In preparation.</p>
+    </a>
+  )}
+</div>

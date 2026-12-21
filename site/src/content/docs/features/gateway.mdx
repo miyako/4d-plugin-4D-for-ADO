@@ -1,0 +1,60 @@
+---
+title: Gateway architecture
+description: "The DBGateway service: plugin → dbgateway → ODBC / OLE DB / ADO → database, with TLS, token auth, pooling and limits."
+---
+
+import { Image } from 'astro:assets';
+import art from '../../../assets/art/data.jpg';
+
+<div class="ct-split">
+<div>
+The 4D plug-in contains no database driver. It speaks <strong>DBGateway
+protocol v1</strong> to a `dbgateway` service, which owns the ODBC, OLE DB or
+ADO driver and does the talking to the database. One gateway serves every 4D
+database on its machine — and, over TLS, every 4D database on your network.
+</div>
+<Image src={art} alt="" class="ct-art" widths={[480, 800, 1184]} sizes="(min-width: 60rem) 36rem, 100vw" />
+</div>
+
+## The pieces
+
+```
+4D + DBGateway plugin  ──(DBGateway protocol v1, TLS when remote)──►  dbgateway  ──►  ODBC driver  ──►  database
+```
+
+| Piece | What it is |
+|---|---|
+| `DBGateway.bundle` / `DBGateway.4DX` | The 4D plug-in: the 27 commands plus the `dbgw-client` static library. |
+| `dbgateway` | The gateway service and CLI (`dbgateway.exe` on Windows): sessions, limits, timeouts, cancel, TLS, token auth, pooling, redacted logs. |
+| ODBC / OLE DB / ADO | The database drivers, installed on the gateway machine — never bundled. |
+
+## Local and remote modes
+
+- **Local** — `DBGateway_Connect(""; …)` reaches the gateway on this machine at
+  `127.0.0.1:19790`. Loopback only; no TLS needed.
+- **Remote** — `DBGateway_Connect("db-gw.internal:19790"; …)` reaches a gateway
+  on another host. Non-loopback addresses always use TLS; add
+  `DBGW_GatewayToken` (or the `DBGATEWAY_TOKEN` environment variable) and
+  optionally a private CA (`DBGW_GatewayCA`) and client certificate
+  (`DBGW_ClientCert` / `DBGW_ClientKey`) for mutual TLS.
+
+## Backends
+
+The same connection string selects the backend:
+
+- Strings with `Provider=` use the **ADO** backend on Windows; add
+  `DBGW_Backend=oledb` for OLE DB (which supports cancellation) or
+  `DBGW_Backend=odbc` for an ODBC string.
+- Everything else uses **ODBC**, on Windows and macOS.
+- OLE DB and ADO exist only on Windows; on macOS they fail with error 1025.
+
+## Operational features
+
+Sessions, per-statement command timeouts, cancellation, connection pooling,
+JSON logs with secrets redacted, and a diagnostics CLI (`dbgateway info`,
+`check-config`, `drivers`, `test-connection`, `query`, `hash-token`). The
+[administrator guide](../../docs/administrator-guide/) covers install,
+configuration and running it as a service; the
+[design document](../../docs/design/) and
+[protocol specification](https://github.com/miyako/4d-plugin-4D-for-ADO/blob/main/protocol/specification.md)
+have the details.

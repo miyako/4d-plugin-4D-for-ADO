@@ -1,0 +1,238 @@
+/* 4D for ADO (DBGateway) site theme: Starlight's variables, then the landing and feature page components.
+   Colours meet WCAG AA against their backgrounds in both modes. */
+
+:root {
+  --sl-font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', Roboto, sans-serif;
+  --sl-font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --ct-radius: 0.9rem;
+  --ct-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px -8px rgb(15 23 42 / 0.18);
+  --ct-teal: #a5b4fc;
+}
+
+/* Dark mode (Starlight's default) */
+:root {
+  --sl-color-accent-low: #312e81;
+  --sl-color-accent: #a5b4fc;
+  --sl-color-accent-high: #c7d2fe;
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #e8eaf2;
+  --sl-color-gray-2: #c3c7d6;
+  --sl-color-gray-3: #9096ad;
+  --sl-color-gray-4: #545a72;
+  --sl-color-gray-5: #353a50;
+  --sl-color-gray-6: #22263a;
+  --sl-color-black: #151827;
+  --ct-surface: #1b1f31;
+  --ct-surface-2: #22263a;
+  --ct-chart-bg: #ffffff;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #e0e7ff;
+  --sl-color-accent: #4338ca;
+  --sl-color-accent-high: #3730a3;
+  --sl-color-white: #111827;
+  --sl-color-gray-1: #1f2433;
+  --sl-color-gray-2: #353b4f;
+  --sl-color-gray-3: #555c72;
+  --sl-color-gray-4: #8a90a6;
+  --sl-color-gray-5: #c9cdda;
+  --sl-color-gray-6: #eef0f6;
+  --sl-color-gray-7: #f7f8fb;
+  --sl-color-black: #ffffff;
+  --ct-surface: #ffffff;
+  --ct-surface-2: #f6f7fb;
+  --ct-teal: #4338ca;
+}
+
+body { overflow-x: clip; }
+
+:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 2px;
+}
+
+/* Images of documents are white pages: give them a frame in both modes. */
+.ct-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--ct-radius);
+  background: var(--ct-chart-bg);
+  border: 1px solid var(--sl-color-hairline);
+  box-shadow: var(--ct-shadow);
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Full-bleed sections on the splash (landing) page */
+
+.ct-bleed {
+  position: relative;
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
+  padding: clamp(3rem, 7vw, 6rem) clamp(1.25rem, 5vw, 4rem);
+}
+.ct-bleed > .ct-inner { max-width: 72rem; margin-inline: auto; }
+.ct-alt { background: var(--ct-surface-2); }
+
+.sl-markdown-content .ct-bleed :is(h2, h3, p, ul, figure, div) { margin-top: 0; }
+
+.ct-eyebrow {
+  display: inline-block;
+  font-size: var(--sl-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sl-color-accent-high);
+  margin-bottom: 0.75rem;
+}
+.ct-section-title {
+  font-size: clamp(1.6rem, 3.2vw, 2.4rem);
+  line-height: 1.15;
+  font-weight: 700;
+  color: var(--sl-color-white);
+  margin: 0 0 0.75rem;
+  letter-spacing: -0.015em;
+}
+.ct-lead {
+  font-size: clamp(1rem, 1.4vw, 1.15rem);
+  color: var(--sl-color-gray-2);
+  max-width: 46rem;
+}
+
+/* Buttons */
+.ct-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+.ct-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1.2rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-decoration: none !important;
+  border: 1px solid transparent;
+  transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  line-height: 1.2;
+}
+.ct-btn:hover { transform: translateY(-1px); }
+.ct-btn-primary { background: #2563eb; color: #ffffff !important; }
+.ct-btn-primary:hover { background: #1d4ed8; }
+.ct-btn-secondary {
+  background: transparent;
+  color: var(--sl-color-white) !important;
+  border-color: var(--sl-color-gray-4);
+}
+.ct-btn-secondary:hover { border-color: var(--sl-color-accent-high); }
+.ct-btn svg { width: 1.1em; height: 1.1em; flex: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-btn, .ct-card { transition: none; }
+  .ct-btn:hover, .ct-card:hover { transform: none; }
+}
+
+/* Feature cards */
+.ct-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  margin-top: 2rem;
+}
+.ct-card {
+  position: relative;
+  display: block;
+  padding: 1.4rem 1.4rem 1.3rem;
+  border-radius: var(--ct-radius);
+  background: var(--ct-surface);
+  border: 1px solid var(--sl-color-hairline);
+  text-decoration: none !important;
+  color: inherit;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+a.ct-card:hover { transform: translateY(-2px); border-color: var(--sl-color-accent); }
+.ct-card h3 { font-size: 1.05rem; margin: 0.75rem 0 0.4rem !important; color: var(--sl-color-white); }
+.ct-card p { margin: 0 !important; color: var(--sl-color-gray-3); font-size: 0.93rem; }
+.ct-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.65rem;
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-accent-high);
+}
+.ct-icon svg { width: 1.3rem; height: 1.3rem; }
+
+/* Split layout: text and image */
+.ct-split {
+  display: grid;
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  align-items: center;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 60rem) {
+  .ct-split { grid-template-columns: 1fr 1.15fr; }
+  .ct-split.reverse > :first-child { order: 2; }
+}
+.ct-checks { list-style: none; padding: 0; margin: 1.25rem 0 0; display: grid; gap: 0.6rem; }
+.ct-checks li { position: relative; padding-left: 1.75rem; color: var(--sl-color-gray-2); margin: 0 !important; }
+.ct-checks li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.3em;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--sl-color-accent-low)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%233b82f6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 0.8rem no-repeat;
+}
+
+/* Stats strip */
+.ct-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 1rem;
+  margin-top: 2.5rem;
+}
+.ct-stat { padding: 1rem 0; border-top: 2px solid var(--sl-color-accent); }
+.ct-stat b { display: block; font-size: clamp(1.6rem, 3vw, 2.2rem); color: var(--sl-color-white); line-height: 1.1; }
+.ct-stat span { color: var(--sl-color-gray-3); font-size: 0.9rem; }
+
+/* Decorative illustration on feature pages */
+.ct-art {
+  width: 100%;
+  height: auto;
+  border-radius: var(--ct-radius);
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+/* Two code samples side by side */
+.ct-compare { display: grid; gap: 1rem; grid-template-columns: 1fr; margin-top: 2rem; }
+@media (min-width: 60rem) { .ct-compare { grid-template-columns: 1fr 1fr; } }
+.ct-compare > div > p.ct-label { font-weight: 600; color: var(--sl-color-white); margin-bottom: 0.5rem !important; }
+.ct-compare .expressive-code { margin-top: 0 !important; }
+
+/* Notice for content not yet published */
+.ct-soon {
+  padding: 1rem 1.25rem;
+  border-radius: var(--ct-radius);
+  border: 1px dashed var(--sl-color-gray-4);
+  color: var(--sl-color-gray-3);
+}
+
+/* Feature page figure */
+.sl-markdown-content figure.ct-figure { margin: 1.5rem 0; }
+figure.ct-figure figcaption { margin-top: 0.6rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+
+/* Grid and flex children that hold code must be allowed to shrink (code blocks scroll inside). */
+.ct-compare > div, .ct-split > div { min-width: 0; }
+
+/* Keep the component spacing inside landing sections (the reset above zeroes plain blocks). */
+.sl-markdown-content .ct-bleed .ct-actions { margin-top: 1.75rem; }
+.sl-markdown-content .ct-bleed .ct-grid,
+.sl-markdown-content .ct-bleed .ct-compare { margin-top: 2rem; }
+.sl-markdown-content .ct-bleed .ct-stats { margin-top: 2.5rem; }
+.sl-markdown-content .ct-bleed .ct-checks { margin-top: 1.25rem; }

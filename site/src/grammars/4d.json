@@ -1,0 +1,74 @@
+{
+  "name": "4d",
+  "displayName": "4D",
+  "scopeName": "source.4d",
+  "aliases": [
+    "4D"
+  ],
+  "patterns": [
+    {
+      "name": "comment.line.double-slash.4d",
+      "match": "//.*$"
+    },
+    {
+      "name": "comment.block.4d",
+      "begin": "/\\*",
+      "end": "\\*/"
+    },
+    {
+      "name": "string.quoted.double.4d",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.4d",
+          "match": "\\\\."
+        }
+      ]
+    },
+    {
+      "name": "variable.other.local.4d",
+      "match": "\\$[A-Za-z_][A-Za-z0-9_]*"
+    },
+    {
+      "name": "keyword.control.4d",
+      "match": "(?i)\\b(If|Else|End if|Case of|End case|For each|End for each|For|End for|While|End while|Repeat|Until|Return|Function|Class constructor|Class extends|var|property|shared|singleton|This|Super|True|False|Null)\\b"
+    },
+    {
+      "name": "support.function.chart.4d",
+      "match": "\\bCT(?:\\s[A-Z][A-Za-z0-9]*)+"
+    },
+    {
+      "name": "entity.name.class.4d",
+      "match": "\\b(?:cs|ds|4D)\\.[A-Za-z_][A-Za-z0-9_.]*"
+    },
+    {
+      "name": "support.type.4d",
+      "match": "(?i)\\b(Integer|Real|Text|Boolean|Picture|Object|Collection|Date|Time|Blob|Variant|ARRAY (?:TEXT|REAL|LONGINT|INTEGER|DATE|PICTURE))\\b"
+    },
+    {
+      "name": "constant.numeric.4d",
+      "match": "\\b\\d+(?:\\.\\d+)?\\b"
+    },
+    {
+      "name": "keyword.operator.assignment.4d",
+      "match": ":="
+    },
+    {
+      "name": "punctuation.separator.4d",
+      "match": ";"
+    },
+    {
+      "name": "entity.name.function.4d",
+      "match": "\\.([A-Za-z_][A-Za-z0-9_]*)(?=\\()"
+    },
+    {
+      "name": "support.function.dbgateway.4d",
+      "match": "\\bDBGateway_[A-Za-z0-9_]+"
+    },
+    {
+      "name": "constant.language.dbgateway.4d",
+      "match": "\\bDBGW_(?:ERR_)?[A-Za-z0-9_]+|\\bDBGW_[A-Za-z0-9_]+"
+    }
+  ]
+}

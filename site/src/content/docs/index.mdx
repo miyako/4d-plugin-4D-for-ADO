@@ -1,0 +1,131 @@
+---
+title: 4D for ADO (DBGateway) — any database for 4D, through one gateway
+description: "A modern replacement for the 2003/2004 4D for ADO plug-in: all 27 DBGateway_* commands plus a DBGateway service that reaches ODBC, OLE DB and ADO data sources — on Windows and macOS."
+template: splash
+editUrl: false
+prev: false
+next: false
+hero:
+  title: 4D for ADO (DBGateway)
+---
+
+import { Image } from 'astro:assets';
+import Downloads from '../../components/Downloads.astro';
+import Icon from '../../components/Icon.astro';
+import trustArt from '../../assets/art/trust.jpg';
+import { href } from '../../components/url';
+import data from '../../generated/site.json';
+
+<section class="ct-bleed" aria-labelledby="why">
+<div class="ct-inner">
+<span class="ct-eyebrow">Why DBGateway</span>
+<h2 id="why" class="ct-section-title">Your DBGateway_* code keeps working. The plumbing is new.</h2>
+<p class="ct-lead">The plug-in keeps the 27 command names, parameter lists, zero-based field indexes and <code>%n</code> parameter tags of the original <em>4D for ADO</em> plug-in, so existing 4D code runs as it is. Underneath, commands talk to a <strong>DBGateway service</strong> — a small program that owns the database driver — instead of loading ADO inside 4D.</p>
+
+<div class="ct-stats">
+  <div class="ct-stat"><b>27</b><span>DBGateway_* commands with their legacy signatures</span></div>
+  <div class="ct-stat"><b>3</b><span>backends: ODBC, OLE DB and ADO</span></div>
+  <div class="ct-stat"><b>2</b><span>platforms for plugin and gateway: macOS and Windows</span></div>
+  <div class="ct-stat"><b>TLS</b><span>encrypted, token-authenticated remote mode</span></div>
+</div>
+
+<div class="ct-grid">
+  <a class="ct-card" href={href('features/commands/')}>
+    <span class="ct-icon"><Icon name="code" /></span>
+    <h3>The command set</h3>
+    <p>Connections, bound parameters, queries, cursors and typed field values — grouped and documented.</p>
+  </a>
+  <a class="ct-card" href={href('features/gateway/')}>
+    <span class="ct-icon"><Icon name="server" /></span>
+    <h3>Gateway architecture</h3>
+    <p>Plugin → dbgateway service → ODBC / OLE DB / ADO → database. One service per machine, local or remote.</p>
+  </a>
+  <a class="ct-card" href={href('features/security/')}>
+    <span class="ct-icon"><Icon name="shield" /></span>
+    <h3>Security</h3>
+    <p>TLS with token or mutual-TLS authentication for remote gateways, secrets redacted from logs, and bound parameters — never concatenated SQL.</p>
+  </a>
+  <a class="ct-card" href={href('docs/compatibility/')}>
+    <span class="ct-icon"><Icon name="book" /></span>
+    <h3>Compatibility matrix</h3>
+    <p>Platforms, backends and drivers — only combinations actually tested are marked Tested.</p>
+  </a>
+  <a class="ct-card" href={href('test-project/')}>
+    <span class="ct-icon"><Icon name="compass" /></span>
+    <h3>Test project</h3>
+    <p>A 4D project plus a Rust integration suite that exercises the whole stack in CI.</p>
+  </a>
+  <a class="ct-card" href={href('docs/administrator-guide/')}>
+    <span class="ct-icon"><Icon name="globe" /></span>
+    <h3>Administrator guide</h3>
+    <p>Install the gateway, write its config, check drivers and run it as a service.</p>
+  </a>
+</div>
+</div>
+</section>
+
+<section class="ct-bleed ct-alt" aria-labelledby="connect">
+<div class="ct-inner">
+<span class="ct-eyebrow">Connecting</span>
+<h2 id="connect" class="ct-section-title">A host and a connection string</h2>
+<p class="ct-lead"><code>DBGateway_Connect</code> keeps the legacy two-parameter form. The first argument picks the gateway — <code>""</code> for the one on this machine — and the second is your driver's own connection string, passed through unchanged.</p>
+
+<div class="ct-compare">
+<div>
+<p class="ct-label">Connect to a gateway</p>
+
+```4d
+// "" = gateway on this machine (127.0.0.1:19790)
+$conn:=DBGateway_Connect(""; "Provider=MSOLEDBSQL;Server=db1;Database=sales;Integrated Security=SSPI")
+If ($conn=0)
+	ALERT(DBGateway_ErrorString(0))
+	return
+End if
+```
+
+</div>
+<div>
+<p class="ct-label">Then bind values, never concatenate</p>
+
+```4d
+DBGateway_AddTextParameter($conn; 1; "Smith")
+$sel:=DBGateway_Select($conn; "SELECT id, name FROM customers WHERE name = %1")
+```
+
+</div>
+</div>
+</div>
+</section>
+
+<section class="ct-bleed" aria-labelledby="trust">
+<div class="ct-inner ct-split">
+<div>
+<span class="ct-eyebrow">Ready to install</span>
+<h2 id="trust" class="ct-section-title">Two signed pieces, one protocol</h2>
+<p class="ct-lead">The plug-in is a signed, notarized <code>DBGateway.bundle</code> / <code>DBGateway.4DX</code>. The gateway is a separate service you install on the machine that has the database drivers — it can be the same machine as 4D or a server elsewhere on your network.</p>
+<ul class="ct-checks">
+  <li>macOS universal plugin (Apple silicon and Intel), signed with a Developer ID and notarized by Apple.</li>
+  <li>Windows x64 plugin signed with Authenticode and timestamped.</li>
+  <li>SHA-256 checksums published with every release.</li>
+  <li>Clean-room implementation: derived from the 2004 reference guide and the published specification, never the original binary.</li>
+  <li>MIT licensed, with the source on GitHub.</li>
+</ul>
+<div class="ct-actions">
+  <a class="ct-btn ct-btn-primary" href={data.release}><Icon name="download" /> {data.releaseVersion ? `Download v${data.releaseVersion}` : 'Download the latest release'}</a>
+  <a class="ct-btn ct-btn-secondary" href={data.github}><Icon name="github" /> View on GitHub</a>
+</div>
+</div>
+<div>
+<Image src={trustArt} alt="" class="ct-art" widths={[480, 800, 1184]} sizes="(min-width: 60rem) 36rem, 100vw" />
+</div>
+</div>
+</section>
+
+<section class="ct-bleed ct-alt" aria-labelledby="start">
+<div class="ct-inner">
+<span class="ct-eyebrow">Get started</span>
+<h2 id="start" class="ct-section-title">Download, install the gateway, connect</h2>
+<p class="ct-lead">Copy <code>DBGateway.bundle</code> into your project's <code>Plugins</code> folder, install the <code>dbgateway</code> service where your drivers live, and point <code>DBGateway_Connect</code> at it. If the original plug-in is installed, remove it first — both register the same command names. Then follow the <a href={href('docs/user-guide/')}>user guide</a> or try the test project.</p>
+<Downloads />
+</div>
+</section>

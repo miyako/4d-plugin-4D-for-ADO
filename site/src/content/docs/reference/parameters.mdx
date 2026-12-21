@@ -1,0 +1,119 @@
+---
+title: "Command reference: Bound parameters"
+description: "register %n tag values for Select and Execute — signatures, parameters and behavior of the DBGateway_* commands in this group."
+sidebar:
+  order: 4
+editUrl: false
+---
+
+The 8 commands of the *Bound parameters* group, in manifest order. Parameter descriptions come from the 2004 reference guide; signatures reflect this implementation. Commands talk to a DBGateway service, not to the database directly — see [the user guide](../../docs/user-guide/) for connection strings, `DBGW_` attributes and the error codes.
+
+### `DBGateway_AddStringParameter`
+
+`DBGateway_AddStringParameter(connID: Longint; tagIndex: Longint; paramValue: Text)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `connID` | Longint | → Connection ID returned by DBGateway_Connect |
+| `tagIndex` | Longint | → Tag which will be replaced in the SQL query |
+| `paramValue` | Text | → String value to be substituted for the tag |
+
+The DBGateway_AddStringParameter command replaces a tag (tagIndex) with a String (paramValue) that you can use from your SQL query instead of the value itself.
+
+### `DBGateway_AddTextParameter`
+
+`DBGateway_AddTextParameter(connID: Longint; tagIndex: Longint; paramValue: Text)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `connID` | Longint | → Connection ID returned by DBGateway_Connect |
+| `tagIndex` | Longint | → Tag which will be replaced in the SQL query |
+| `paramValue` | Text | → Text value to be substituted for the tag |
+
+The DBGateway_AddTextParameter command replaces a tag (tagIndex) with a Text (paramValue) that you can use from your SQL query instead of the value itself.
+
+### `DBGateway_AddIntegerParameter`
+
+`DBGateway_AddIntegerParameter(connID: Longint; tagIndex: Longint; paramValue: Integer)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `connID` | Longint | → Connection ID returned by DBGateway_Connect |
+| `tagIndex` | Longint | → Tag which will be replaced in the SQL query |
+| `paramValue` | Integer | → Integer value to substituted for the tag |
+
+The DBGateway_AddIntegerParameter command replaces a tag (tagIndex) with an Integer (paramValue) that you can use from your SQL query instead of the value itself.
+
+### `DBGateway_AddLongIntParameter`
+
+`DBGateway_AddLongIntParameter(connID: Longint; tagIndex: Longint; paramValue: Longint)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `connID` | Longint | → Connection ID returned by DBGateway_Connect |
+| `tagIndex` | Longint | → Tag which will be replaced in the SQL query |
+| `paramValue` | Longint | → Longint value to substituted for the tag |
+
+The DBGateway_AddLongIntParameter command replaces a tag (tagIndex) with a Longint (paramValue) that you can use from your SQL query instead of the value itself.
+
+### `DBGateway_AddRealParameter`
+
+`DBGateway_AddRealParameter(connID: Longint; tagIndex: Longint; paramValue: Real)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `connID` | Longint | → Connection ID returned by DBGateway_Connect |
+| `tagIndex` | Longint | → Tag which will be replaced in the SQL query |
+| `paramValue` | Real | → Real value to substituted for the tag |
+
+The DBGateway_AddRealParameter command replaces a tag (tagIndex) with a Real (paramValue) that you can use from your SQL query instead of the value itself itself.
+
+### `DBGateway_AddDateParameter`
+
+`DBGateway_AddDateParameter(connID: Longint; tagIndex: Longint; paramValue: Date)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `connID` | Longint | → Connection ID returned by DBGateway_Connect |
+| `tagIndex` | Longint | → Tag which will be replaced in the SQL query |
+| `paramValue` | Date | → Date value to substituted for the tag |
+
+The DBGateway_AddDateParameter command replaces a tag (tagIndex) with a Date (paramValue) that you can use from your SQL query instead of the value itself.
+
+### `DBGateway_AddPictureParameter`
+
+`DBGateway_AddPictureParameter(connID: Longint; tagIndex: Longint; paramValue: Picture)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `connID` | Longint | → Connection ID returned by DBGateway_Connect |
+| `tagIndex` | Longint | → Tag which will be replaced in the SQL query |
+| `paramValue` | Picture | → Picture value to substituted for the tag |
+
+The DBGateway_AddPictureParameter command replaces a tag (tagIndex) with a Picture (paramValue) that you can use from your SQL query instead of the value itself.
+
+### `DBGateway_AddBlobParameter`
+
+`DBGateway_AddBlobParameter(connID: Longint; tagIndex: Longint; paramValue: Blob)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `connID` | Longint | → Connection ID returned by DBGateway_Connect |
+| `tagIndex` | Longint | → Tag which will be replaced in the SQL query |
+| `paramValue` | Blob | → Blob value to substituted for the tag |
+
+The DBGateway_AddBlobParameter command replaces a tag (tagIndex) with a Blob (paramValue) that you can use from your SQL query instead of the value itself.
+
+## Parameters and tags
+
+Use `%1`, `%2`, … in the SQL and add a value for each tag with
+`DBGateway_Add…Parameter(conn; tag; value)` before `Select` or `Execute`.
+Values are bound by the driver, never pasted into the SQL.
+
+* `%n` inside string literals, quoted identifiers and comments is not a tag.
+* A tag can appear more than once; adding the same tag twice keeps the last
+  value.
+* Parameters are cleared after a successful `Select`/`Execute` and kept after
+  a failure.
+* An empty date (`!00-00-00!`) is sent as NULL. Don't mix tags with `?`
+  markers in one statement.
