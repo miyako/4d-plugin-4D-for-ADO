@@ -37,6 +37,11 @@
 
 ### Fixed
 
+* The Windows package workflow no longer dies printing the signer's subject:
+  the console there is not UTF-8, so the Japanese subject of a real signature
+  raised `UnicodeEncodeError` after the evidence had already verified, and the
+  run looked like a verification failure.
+
 * `service install` updates a service that already exists (same path, new
   binary) instead of failing, and the setup program stops a running service
   before it replaces `dbgateway.exe` and keeps

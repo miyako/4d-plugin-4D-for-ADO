@@ -305,7 +305,26 @@ def verify_package(path, *, version, commit):
     return manifest
 
 
+def use_utf8(stream):
+    """Let a stream carry the signer's subject, which is written in Japanese.
+
+    A Windows console defaults to a legacy code page, so printing the subject of
+    a real signature raised UnicodeEncodeError *after* the evidence had been
+    verified -- a failure that looked like a verification failure.
+    """
+    reconfigure = getattr(stream, "reconfigure", None)
+    if reconfigure is None:
+        return False
+    try:
+        reconfigure(encoding="utf-8", errors="backslashreplace")
+    except (ValueError, OSError):
+        return False
+    return True
+
+
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        use_utf8(stream)
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     subparsers = parser.add_subparsers(dest="command", required=True)

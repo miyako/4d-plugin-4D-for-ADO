@@ -1,6 +1,7 @@
 """Hermetic tests for the Windows gateway package: evidence binding and ZIP."""
 
 import hashlib
+import io
 import json
 import re
 from pathlib import Path
@@ -386,6 +387,68 @@ class RehearsalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConsoleEncodingTests(unittest.TestCase):
+    """The signer's subject is Japanese; a Windows console is not UTF-8.
+
+    Run 50918028265 verified the evidence and then died printing the subject, so
+    the run looked like a verification failure and nothing was published.
+    """
+
+    SUBJECT = "CN=\u682a\u5f0f\u4f1a\u793e\u30d5\u30a9\u30fc\u30c7\u30a3\u30fc\u30fb\u30b8\u30e3\u30d1\u30f3"
+
+    def legacy_stream(self):
+        raw = io.BytesIO()
+        return io.TextIOWrapper(raw, encoding="cp1252"), raw
+
+    def test_a_legacy_stream_cannot_print_the_subject_on_its_own(self):
+        stream, _ = self.legacy_stream()
+        with self.assertRaises(UnicodeEncodeError):
+            print(self.SUBJECT, file=stream)
+            stream.flush()
+
+    def test_the_subject_survives_after_the_fix(self):
+        stream, raw = self.legacy_stream()
+        self.assertTrue(gateway_windows.use_utf8(stream))
+        stream.write(self.SUBJECT + "\n")
+        stream.flush()
+        self.assertIn("\u682a\u5f0f", raw.getvalue().decode("utf-8"))
+
+    def test_a_stream_without_reconfigure_is_left_alone(self):
+        self.assertFalse(gateway_windows.use_utf8(io.StringIO()))
+
+    def test_verify_evidence_finishes_on_a_legacy_console(self):
+        # The exact CI shape: evidence whose subject is Japanese, printed to cp1252.
+        recorded = json.loads((DATA / "signer-evidence.json").read_text(encoding="utf-8"))
+        source = recorded["source"]
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        unsigned = Path(directory.name) / "dbgateway.exe"
+        unsigned.write_bytes(make_pe(b"unsigned"))
+        recorded["files"][0]["path"] = "dbgateway.exe"
+        recorded["files"][0]["original_sha256"] = digest(unsigned.read_bytes())
+        evidence = Path(directory.name) / "evidence.json"
+        evidence.write_text(json.dumps(recorded), encoding="utf-8")
+        stream, raw = self.legacy_stream()
+        original = sys.stdout
+        sys.stdout = stream
+        try:
+            code = gateway_windows.main([
+                "verify-evidence", "--evidence", str(evidence),
+                "--unsigned", str(unsigned),
+                "--repository", source["repository"],
+                "--run-id", source["run_id"],
+                "--run-attempt", source["run_attempt"],
+                "--commit", source["commit"],
+                "--workflow-ref", source["workflow_ref"],
+            ])
+        finally:
+            stream.flush()
+            sys.stdout = original
+        self.assertEqual(0, code)
+        # The reason this test exists: the subject reached the stream intact.
+        self.assertIn("\u682a\u5f0f", raw.getvalue().decode("utf-8"))
 
 
 class InstallerScriptTests(unittest.TestCase):
