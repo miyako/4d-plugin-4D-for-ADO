@@ -280,7 +280,11 @@ mod platform {
             manager(ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE)?
                 .create_service(
                     &info,
-                    ServiceAccess::QUERY_STATUS | ServiceAccess::START | ServiceAccess::STOP,
+                    // ChangeServiceConfig2 needs CHANGE_CONFIG on the returned handle.
+                    ServiceAccess::QUERY_STATUS
+                        | ServiceAccess::START
+                        | ServiceAccess::STOP
+                        | ServiceAccess::CHANGE_CONFIG,
                 )
                 .map_err(|e| {
                     format!(
@@ -289,9 +293,12 @@ mod platform {
                         options.name, e
                     )
                 })?;
-        service
-            .set_description(&options.description)
-            .map_err(|e| format!("cannot set the service description: {}", e))?;
+        // The description is cosmetic: a service that is registered and running
+        // is more useful than a failed install that leaves a half-configured
+        // service behind.
+        if let Err(error) = service.set_description(&options.description) {
+            eprintln!("warning: cannot set the service description: {}", error);
+        }
         println!(
             "installed service '{}' ({}): {} service run --config {}",
             options.name,
