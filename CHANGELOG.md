@@ -16,5 +16,7 @@
   thread per connection; OLE DB cancellation through `ICommand::Cancel`;
   ADO cancellation reported as unsupported. `dbgateway info`,
   `test-connection` and `query` cover all three backends.
-* Not yet included: Windows service integration, installers, signed
-  releases.
+* Signed release pipeline: the Windows `DBGateway.4DX` is signed by the
+  central `miyako/4d-windows-signing` workflow and re-verified before
+  publication; macOS payloads are Developer ID signed and notarized.
+* Not yet included: Windows service integration and installers.

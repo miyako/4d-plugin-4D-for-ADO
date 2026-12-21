@@ -19,7 +19,8 @@ macOS.
 | Client library (C ABI) | Done, tested |
 | 4D plugin (27 commands, constants, CMake on the pinned template) | Written; tested against a mock 4D runtime. **Not yet built or run in 4D** on macOS/Windows |
 | OLE DB and ADO backends (Windows) | Implemented (C++ COM bridge); tested in CI through the OLE DB provider for ODBC (MSDASQL) with psqlODBC only — see [compatibility matrix](docs/compatibility-matrix.md) |
-| Windows service integration, installers, signing | Not implemented; macOS launchd job provided |
+| Signed releases | macOS: Developer ID signing and notarization; Windows: the `DBGateway.4DX` is signed by the central Windows signer before packaging and re-verified before publication — see [Signing](#signing) |
+| Windows service integration, installers | Not implemented; macOS launchd job provided |
 
 ## Repository
 
@@ -69,7 +70,29 @@ architecture and joined with `lipo`.
 |---|---|---|
 | Build and Test | `.github/workflows/test.yml` (generated from the pinned template) | Builds the plugin for macOS universal and Windows x64, runs the tool4d test project (`test_all` must print `PASS`), stages and checks the combined package layout |
 | Gateway and protocol | `.github/workflows/gateway.yml` | Rust tests with PostgreSQL and SQLite ODBC drivers on Linux, the plugin mock-runtime harness, protocol vector reproducibility, gateway builds for macOS universal and Windows x64, pipeline drift and notice checks |
-| Bump version / Build | `bump-version.yml`, `release.yml` (generated) | Manual only. Release signing needs the repository's signing secrets and environment, which are not configured by this repository |
+| Bump version / Build | `bump-version.yml`, `release.yml` (generated) | Manual only, dispatched on `main` from the `release-signing` environment: tests, prepares the unsigned Windows binary, signs it centrally, then Developer ID signs and notarizes the macOS payload, verifies both and publishes |
+| Windows signing canary | `.github/workflows/windows-signing-canary.yml` | Consumer-owned and non-publishing: builds and signs the Windows `.4DX`, then stops, so the central signing path can be checked without a release |
+
+## Signing
+
+Releases are signed on both platforms; neither signature is produced by this
+repository's own credentials.
+
+* **Windows** — `prepare-windows` (windows-latest) uploads the *unsigned*
+  `DBGateway.4DX` with its artifact id and digest. `sign-windows` delegates to
+  [`miyako/4d-windows-signing`](https://github.com/miyako/4d-windows-signing)
+  at a pinned commit, which authorizes the caller by OIDC subject and signs the
+  file with 4D Japan's Azure Trusted Signing profile (RFC 3161 timestamp) and
+  returns `evidence.json`. Its policy entry lists exactly `DBGateway.4DX` and
+  admits only `release.yml` and the canary workflow, both dispatched on `main`.
+* **macOS** — `sign-package` refuses to run unless the central output is bound
+  to this run, this commit and the uploaded digest, and unless the signed
+  `.4DX` differs from the tested input only in its Authenticode fields
+  (`scripts/package.py`). It then Developer ID signs and notarizes the bundle.
+* **Both** — `verify-windows` re-checks the packaged `.4DX` with
+  `scripts/verify-windows-signature.ps1` against the signing profile's EKU, and
+  `publish` is the only job with `contents: write`. A signing failure publishes
+  nothing.
 
 ## Documentation
 
