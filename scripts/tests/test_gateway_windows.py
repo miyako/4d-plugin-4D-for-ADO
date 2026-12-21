@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -385,6 +386,53 @@ class RehearsalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InstallerScriptTests(unittest.TestCase):
+    """The configuration install-service.ps1 writes on a customer's machine.
+
+    That file, not the example in the repository, is what the service reads, so
+    it is the one that has to validate; a wrong key there means a service that
+    installs and then refuses to start.
+    """
+
+    def generated(self):
+        script = (ROOT / "packaging/windows/install-service.ps1").read_text(encoding="utf-8")
+        match = re.search(r'@"\n(.*?)\n"@', script, re.DOTALL)
+        self.assertIsNotNone(match, "install-service.ps1 no longer writes a here-string")
+        text = match.group(1)
+        # The PowerShell variables the script interpolates at run time.
+        text = text.replace("$escapedDirectory", "C:\\\\ProgramData\\\\DBGateway")
+        return re.sub(r"\$hash\b", "ab" * 32, text)
+
+    def test_it_writes_every_section_the_gateway_requires(self):
+        text = self.generated()
+        for section in ("[server]", "[auth]", "[log]"):
+            self.assertIn(section, text)
+        self.assertIn('mode = "token"', text)
+
+    def test_the_token_is_written_as_a_hash(self):
+        text = self.generated()
+        match = re.search(r'token_sha256 = \["([0-9a-f]+)"\]', text)
+        self.assertIsNotNone(match, "the token hash is missing")
+        self.assertEqual(len(match.group(1)), 64)
+
+    def test_the_log_rotates(self):
+        # Without this the service fills the disk of a machine nobody watches.
+        text = self.generated()
+        match = re.search(r"^max_bytes = (\d+)$", text, re.MULTILINE)
+        self.assertIsNotNone(match, "the generated configuration does not bound the log")
+        self.assertGreater(int(match.group(1)), 0)
+
+    def test_the_generated_file_parses(self):
+        try:
+            import tomllib
+        except ModuleNotFoundError:  # Python 3.10 and older: keys are checked above
+            self.skipTest("tomllib needs Python 3.11")
+        config = tomllib.loads(self.generated())
+        self.assertEqual(config["auth"]["mode"], "token")
+        self.assertTrue(config["log"]["file"].lower().endswith("dbgateway.log"))
+        self.assertGreater(config["log"]["max_bytes"], 0)
 
 
 class RuntimeTests(unittest.TestCase):
