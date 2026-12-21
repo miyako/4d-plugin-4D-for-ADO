@@ -302,3 +302,31 @@ quick calls without yielding). The worker never calls the 4D runtime; only the
   run` entry point reports start, running and stop states and turns a stop or
   shutdown control into the same graceful shutdown. Nothing in the server
   depends on either adapter.
+* The Windows adapter also arms SCM recovery, so a gateway that dies without
+  being asked to is restarted after 5 s, 30 s and then every 5 minutes; an
+  operator-requested stop is a normal stop, not a failure, and is not restarted.
+* Logging is JSON lines to standard error or to `log.file`. A file log rotates
+  at `log.max_bytes` and keeps one previous generation, because the machines
+  this runs on are usually not watched.
+
+## 11. Windows packaging and signing
+
+* The release publishes two Windows assets: `dbgateway-<VERSION>-windows-x64.zip`
+  (the executable, the install and uninstall scripts, an example configuration
+  and a README) and `DBGateway-<VERSION>-windows-x64-setup.exe`, the same tree
+  wrapped in an Inno Setup installer that runs those scripts.
+* Both artifacts are signed by the central signer in `miyako/4d-windows-signing`,
+  which accepts portable executables only. That is why the installer is Inno
+  Setup rather than MSI: a PE can be signed, an MSI cannot enter that pipeline.
+* Each signed file is its own caller. The central policy approves an exact file
+  set per caller workflow, and the signer's `caller_file_sets` keeps the two
+  apart even though both callers present the same repository subject. The setup
+  therefore does not rebuild the executable: it consumes the already signed ZIP,
+  so the installer embeds the bytes the signer approved.
+* Both callers need a signer revision that supports `caller_file_sets`, which is
+  newer than the revision the plugin release uses. That is the reason for the
+  repository-specific credential described in `docs/signing/activation.md`; it
+  authorizes this repository's two gateway workflows and nothing else.
+* A package records what signed it in `PACKAGE.json`, and `verify-package`
+  refuses a package without that record. A rehearsal package — built without
+  signing — therefore cannot be published by accident.
