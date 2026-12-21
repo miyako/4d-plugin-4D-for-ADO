@@ -129,6 +129,17 @@ Uninstalling through the setup removes the program files and the service and
 leaves `%ProgramData%\DBGateway` alone, so a later reinstall keeps the token
 and the existing logs; delete that folder by hand once nothing needs it.
 
+Check the download before running an elevated installer:
+
+    Get-AuthenticodeSignature .\DBGateway-<version>-windows-x64-setup.exe |
+        Format-List Status, SignerCertificate
+
+`Status` must be `Valid` and the certificate subject must be
+`CN=株式会社フォーディー・ジャパン, O=株式会社フォーディー・ジャパン, L=渋谷区, S=Tokyo-to, C=JP`.
+The ZIP carries `SHA256SUMS` and a `PACKAGE.json` that records the signing run,
+the policy revision and the digest of the executable that was signed, so a
+re-download can be compared against the published `.sha256`.
+
 The Windows gateway package is built and signed by consumer-owned workflows that
 are not part of the managed release pipeline: "Windows gateway package" produces
 the ZIP from `dbgateway.exe`, and "Windows gateway installer" builds, tests and
