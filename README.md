@@ -95,9 +95,10 @@ repository's own credentials.
   cannot sign it: "Windows gateway package" uploads exactly `dbgateway.exe`,
   signs it through the same central signer and publishes the ZIP, and "Windows
   gateway installer" signs the setup that embeds that signed executable. Both
-  callers have their own policy file sets and are inert until the owner binds
-  their Flexible FIC identities and sets `GATEWAY_SIGNING_WORKFLOW_SHA` and
-  `GATEWAY_SETUP_SIGNING_WORKFLOW_SHA` to the pinned signer revision.
+  callers have their own policy file sets and are inert until the owner adds the
+  repository-specific flexible credential and sets
+  `GATEWAY_SIGNING_WORKFLOW_SHA` and `GATEWAY_SETUP_SIGNING_WORKFLOW_SHA` to the
+  pinned signer revision ([activation](docs/signing/activation.md)).
 * **Both** — `verify-windows` re-checks the packaged `.4DX` with
   `scripts/verify-windows-signature.ps1` against the signing profile's EKU, the
   gateway workflows check the signing evidence against this run, commit and

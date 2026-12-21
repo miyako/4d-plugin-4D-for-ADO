@@ -7,10 +7,11 @@ name: Windows gateway package
 # release. The managed release workflow only signs the plugin (DBGateway.4DX), so
 # the service executable needs its own caller.
 #
-# Signing is inert until the repository owner activates it: the central signer
-# binds a repository-specific Flexible FIC to the exact signer revision below, and
-# this workflow refuses to sign unless vars.GATEWAY_SIGNING_WORKFLOW_SHA holds
-# that revision. See "Windows gateway package" in docs/administrator-guide.md.
+# Signing is inert until the repository owner activates it: the owner adds a
+# repository-specific flexible credential for the exact signer revision below
+# (docs/signing/activation.md), and this workflow refuses to sign unless
+# vars.GATEWAY_SIGNING_WORKFLOW_SHA holds that revision. See "Windows gateway
+# package" in docs/administrator-guide.md.
 
 on:
   workflow_dispatch:
@@ -58,7 +59,7 @@ jobs:
           # The FIC is bound to one immutable signer revision, so the variable
           # must equal the pin used by the sign job below.
           if [ "${ENROLLED}" != '3475605632b06b03289b1aca3bc07bde658a7c8b' ]; then
-            echo "::error::Windows signing is not enrolled for this repository: set GATEWAY_SIGNING_WORKFLOW_SHA=3475605632b06b03289b1aca3bc07bde658a7c8b once the FIC is bound (docs/administrator-guide.md)."
+            echo "::error::Windows signing is not enrolled for this repository: set GATEWAY_SIGNING_WORKFLOW_SHA=3475605632b06b03289b1aca3bc07bde658a7c8b once the credential is live (docs/signing/activation.md)."
             exit 1
           fi
       - name: Read the release version

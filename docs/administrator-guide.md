@@ -144,9 +144,11 @@ The Windows gateway package is built and signed by consumer-owned workflows that
 are not part of the managed release pipeline: "Windows gateway package" produces
 the ZIP from `dbgateway.exe`, and "Windows gateway installer" builds, tests and
 signs the setup from that published ZIP. Signing stays off until the repository
-owner binds the two Flexible FIC identities and sets
+owner adds the repository-specific flexible federated credential and sets
 `GATEWAY_SIGNING_WORKFLOW_SHA` and `GATEWAY_SETUP_SIGNING_WORKFLOW_SHA` to the
 pinned signer revision; both workflows refuse to sign until then.
+[docs/signing/activation.md](signing/activation.md) holds the exact credential
+body, the owner procedure and the dispatch order.
 
 Two details matter when activating a repository. The signer reads
 `policy/signing-policy.json` from its own default branch on every run, so this

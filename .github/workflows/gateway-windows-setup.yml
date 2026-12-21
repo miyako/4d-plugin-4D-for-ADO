@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${ENROLLED}" != '3475605632b06b03289b1aca3bc07bde658a7c8b' ]; then
-            echo "::error::Installer signing is not enrolled for this repository: set GATEWAY_SETUP_SIGNING_WORKFLOW_SHA=3475605632b06b03289b1aca3bc07bde658a7c8b once the FIC is bound (docs/administrator-guide.md)."
+            echo "::error::Installer signing is not enrolled for this repository: set GATEWAY_SETUP_SIGNING_WORKFLOW_SHA=3475605632b06b03289b1aca3bc07bde658a7c8b once the credential is live (docs/signing/activation.md)."
             exit 1
           fi
       - name: Read the release version

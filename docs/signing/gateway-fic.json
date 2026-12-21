@@ -1,0 +1,11 @@
+{
+  "name": "github-4d-plugin-4d-for-ado-gateway-3475605632b0",
+  "issuer": "https://token.actions.githubusercontent.com",
+  "audiences": [
+    "api://AzureADTokenExchange"
+  ],
+  "claimsMatchingExpression": {
+    "value": "claims['sub'] eq 'repo:miyako@1725068/4d-plugin-4D-for-ADO@1484321869:ref:refs/heads/main' and claims['repository_id'] eq '1484321869' and claims['repository_owner_id'] eq '1725068' and claims['job_workflow_ref'] eq 'miyako/4d-windows-signing/.github/workflows/sign-windows.yml@3475605632b06b03289b1aca3bc07bde658a7c8b'",
+    "languageVersion": 1
+  }
+}
