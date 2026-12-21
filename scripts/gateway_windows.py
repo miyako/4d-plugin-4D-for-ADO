@@ -24,6 +24,11 @@ SCHEMA = 1
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 COMMIT = re.compile(r"[0-9a-f]{40}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
+# The gateway must run on a stock Windows install: the static CRT is a build
+# flag, and a reintroduced dynamic runtime shows up as these imports.
+DYNAMIC_CRT = re.compile(
+    r"^(vcruntime\d*|msvcp\d*|msvcr\d*|ucrtbase|concrt\d*|api-ms-win-crt-)",
+    re.IGNORECASE)
 EXECUTABLE = "dbgateway.exe"
 # 1980-01-01 stores as the ZIP epoch: fixed, so archives are reproducible.
 ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)
@@ -60,6 +65,58 @@ def require_pe(path):
     with open(path, "rb") as handle:
         handle.seek(offset)
         require(handle.read(4) == b"PE\0\0", f"missing PE signature: {path}")
+
+
+def pe_imports(path):
+    """DLL names in the import directory of a PE32/PE32+ image."""
+    import struct
+
+    data = Path(path).read_bytes()
+    require(data[:2] == b"MZ", f"not a DOS/PE image: {path}")
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    require(data[pe:pe + 4] == b"PE\0\0", f"missing PE signature: {path}")
+    sections_count = struct.unpack_from("<H", data, pe + 6)[0]
+    optional_size = struct.unpack_from("<H", data, pe + 20)[0]
+    optional = pe + 24
+    magic = struct.unpack_from("<H", data, optional)[0]
+    require(magic in (0x10B, 0x20B), f"unknown optional header: {path}")
+    directories = optional + (112 if magic == 0x20B else 96)
+    import_rva, import_size = struct.unpack_from("<II", data, directories + 8)
+    if import_rva == 0:
+        return []
+    sections = []
+    table = optional + optional_size
+    for index in range(sections_count):
+        entry = table + index * 40
+        virtual_size, virtual_address, raw_size, raw_offset = struct.unpack_from(
+            "<IIII", data, entry + 8)
+        sections.append((virtual_address, max(virtual_size, raw_size), raw_offset))
+
+    def offset(rva):
+        for virtual_address, size, raw_offset in sections:
+            if virtual_address <= rva < virtual_address + size:
+                return raw_offset + (rva - virtual_address)
+        raise PackageError(f"import data outside the image sections: {path}")
+
+    names = []
+    cursor = offset(import_rva)
+    while True:
+        descriptor = struct.unpack_from("<IIIII", data, cursor)
+        if descriptor[3] == 0:
+            return names
+        start = offset(descriptor[3])
+        end = data.index(b"\0", start)
+        names.append(data[start:end].decode("ascii", "replace"))
+        cursor += 20
+
+
+def require_portable_runtime(path):
+    """Refuses a binary that needs a redistributable C runtime."""
+    imports = pe_imports(path)
+    dynamic = [name for name in imports if DYNAMIC_CRT.match(name)]
+    require(not dynamic,
+            f"the executable needs a redistributable runtime: {', '.join(dynamic)}")
+    return imports
 
 
 def load_evidence(path):
@@ -297,6 +354,10 @@ def main(argv=None):
     check.add_argument("--version", required=True)
     check.add_argument("--commit", required=True)
 
+    imports = subparsers.add_parser("imports",
+                                    help="Reject a redistributable-runtime dependency")
+    imports.add_argument("--exe", type=Path, required=True)
+
     args = parser.parse_args(argv)
     try:
         if args.command == "verify-evidence":
@@ -340,6 +401,9 @@ def main(argv=None):
                 output=args.output,
             )
             print(f"wrote rehearsal {output} sha256={sha256_file(output)}")
+        elif args.command == "imports":
+            names = require_portable_runtime(args.exe)
+            print(f"{args.exe} imports {', '.join(sorted(names, key=str.lower))}")
         else:
             manifest = verify_package(args.archive, version=args.version, commit=args.commit)
             print(f"verified {args.archive} ({manifest['version']}, {manifest['source_commit']})")

@@ -125,6 +125,11 @@ can register the service during setup (`/TASKS=service` when silent). Both
 artifacts are Authenticode-signed by the central signer, and the ZIP records the
 signing run, policy revision and signature subject in `PACKAGE.json`.
 
+The executable is linked against the static C runtime and imports only Windows
+system libraries, so neither artifact needs the Visual C++ redistributable. The
+build refuses to publish a gateway that imports `VCRUNTIME140`, `MSVCP140`,
+`ucrtbase` or `api-ms-win-crt-*`.
+
 Uninstalling through the setup removes the program files and the service and
 leaves `%ProgramData%\DBGateway` alone, so a later reinstall keeps the token
 and the existing logs; delete that folder by hand once nothing needs it.

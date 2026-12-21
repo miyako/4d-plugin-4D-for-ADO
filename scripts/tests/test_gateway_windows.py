@@ -34,6 +34,40 @@ def make_pe(payload=b"gateway"):
     return bytes(data) + payload
 
 
+def make_import_pe(*dlls):
+    """Minimal PE32+ image whose import directory names the given DLLs."""
+    import struct
+
+    section_rva = 0x1000
+    names = b""
+    name_rvas = []
+    for dll in dlls:
+        name_rvas.append(section_rva + 20 * (len(dlls) + 1) + len(names))
+        names += dll.encode() + b"\0"
+    blob = bytearray(20 * (len(dlls) + 1))
+    for index, rva in enumerate(name_rvas):
+        struct.pack_into("<IIIII", blob, index * 20, 0, 0, 0, rva, 0)
+    blob += names
+    blob = bytes(blob).ljust((len(blob) + 0x1FF) & ~0x1FF, b"\0")
+
+    dos = bytearray(0x40)
+    dos[0:2] = b"MZ"
+    struct.pack_into("<I", dos, 0x3C, 0x40)
+    coff = struct.pack("<HHIIIHH", 0x8664, 1, 0, 0, 0, 240, 0x22)
+    optional = bytearray(240)
+    struct.pack_into("<H", optional, 0, 0x20B)
+    struct.pack_into("<Q", optional, 24, 0x140000000)
+    struct.pack_into("<I", optional, 32, 0x1000)
+    struct.pack_into("<I", optional, 36, 0x200)
+    struct.pack_into("<I", optional, 56, section_rva + len(blob))
+    struct.pack_into("<I", optional, 108, 16)
+    struct.pack_into("<II", optional, 112 + 8, section_rva, 20 * (len(dlls) + 1))
+    section = struct.pack("<8sIIIIIIHHI", b".rdata", len(blob), section_rva,
+                          len(blob), 0x200, 0, 0, 0, 0, 0x40000040)
+    head = bytes(dos) + b"PE\0\0" + coff + bytes(optional) + section
+    return head.ljust(0x200, b"\0") + blob
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -351,3 +385,45 @@ class RehearsalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RuntimeTests(unittest.TestCase):
+    """The package runs on a stock Windows install, without a redistributable."""
+
+    def test_static_crt_binary_is_accepted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "dbgateway.exe"
+            exe.write_bytes(make_import_pe("KERNEL32.dll", "WS2_32.dll"))
+            self.assertEqual(["KERNEL32.dll", "WS2_32.dll"],
+                             gateway_windows.require_portable_runtime(exe))
+
+    def test_dynamic_runtimes_are_refused(self):
+        for dll in ("VCRUNTIME140.dll", "MSVCP140.dll", "ucrtbase.dll",
+                    "api-ms-win-crt-runtime-l1-1-0.dll"):
+            with self.subTest(dll=dll), tempfile.TemporaryDirectory() as tmp:
+                exe = Path(tmp) / "dbgateway.exe"
+                exe.write_bytes(make_import_pe("KERNEL32.dll", dll))
+                with self.assertRaises(gateway_windows.PackageError) as raised:
+                    gateway_windows.require_portable_runtime(exe)
+                self.assertIn(dll, str(raised.exception))
+
+    def test_binary_without_imports_is_accepted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "dbgateway.exe"
+            exe.write_bytes(make_import_pe())
+            self.assertEqual([], gateway_windows.require_portable_runtime(exe))
+
+    def test_a_file_that_is_not_a_pe_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "dbgateway.exe"
+            exe.write_bytes(b"not an executable")
+            with self.assertRaises(gateway_windows.PackageError):
+                gateway_windows.pe_imports(exe)
+
+    def test_the_command_reports_the_imports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "dbgateway.exe"
+            exe.write_bytes(make_import_pe("KERNEL32.dll"))
+            self.assertEqual(0, gateway_windows.main(["imports", "--exe", str(exe)]))
+            exe.write_bytes(make_import_pe("VCRUNTIME140.dll"))
+            self.assertEqual(1, gateway_windows.main(["imports", "--exe", str(exe)]))
