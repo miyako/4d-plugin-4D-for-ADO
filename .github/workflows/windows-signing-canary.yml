@@ -1,0 +1,81 @@
+name: Windows signing canary
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-signing-canary-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  authorize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          submodules: recursive
+          fetch-depth: 0
+      - name: Verify pipeline ownership
+        run: python3 scripts/check_pipeline.py
+      - name: Require an explicit default-branch dispatch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]
+          [ "$DEFAULT_BRANCH" = 'main' ]
+          [ "$GITHUB_REF" = 'refs/heads/main' ]
+  build:
+    needs: authorize
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/test.yml
+  prepare-windows:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+      artifact-digest: ${{ steps.unsigned.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          submodules: recursive
+          fetch-depth: 0
+      - name: Verify pipeline ownership
+        run: python3 scripts/check_pipeline.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-windows-${{ github.sha }}
+          path: .package-inputs/windows
+      - name: Validate tested Windows input
+        shell: pwsh
+        run: |
+          python3 scripts/package.py verify-windows-input --inputs .package-inputs/windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path .signed-distribution | Out-Null
+          Copy-Item -LiteralPath '.package-inputs/windows/payload/DBGateway.bundle/Contents/Windows64/DBGateway.4DX' -Destination '.signed-distribution/DBGateway.4DX'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: unsigned
+        with:
+          name: windows-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .signed-distribution/DBGateway.4DX
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 2
+  sign-windows:
+    needs: prepare-windows
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: miyako/4d-windows-signing/.github/workflows/sign-windows.yml@64b109de5473650452815bffe045dc2006abfaf4
+    with:
+      unsigned-artifact-id: ${{ needs.prepare-windows.outputs.artifact-id }}
+      unsigned-artifact-digest: ${{ needs.prepare-windows.outputs.artifact-digest }}

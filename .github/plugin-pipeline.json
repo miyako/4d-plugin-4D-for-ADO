@@ -4,6 +4,7 @@
   "consumer_workflows": [
     "gateway.yml",
     "pages.yml",
+    "windows-signing-canary.yml",
     "windows-signing-subject-probe.yml"
   ],
   "dependencies": {
