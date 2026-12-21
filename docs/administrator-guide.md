@@ -125,6 +125,10 @@ can register the service during setup (`/TASKS=service` when silent). Both
 artifacts are Authenticode-signed by the central signer, and the ZIP records the
 signing run, policy revision and signature subject in `PACKAGE.json`.
 
+Uninstalling through the setup removes the program files and the service and
+leaves `%ProgramData%\DBGateway` alone, so a later reinstall keeps the token
+and the existing logs; delete that folder by hand once nothing needs it.
+
 The Windows gateway package is built and signed by consumer-owned workflows that
 are not part of the managed release pipeline: "Windows gateway package" produces
 the ZIP from `dbgateway.exe`, and "Windows gateway installer" builds, tests and
