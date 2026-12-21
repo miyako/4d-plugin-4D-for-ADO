@@ -147,6 +147,9 @@ jobs:
           if ($LASTEXITCODE -eq 0) { throw 'install-service.ps1 installed an unsigned gateway' }
           if ($output -notmatch 'not validly signed') { throw "unexpected refusal: $output" }
           Write-Host 'install-service.ps1 rejected the unsigned gateway'
+          # The child process returned 1 on purpose; the Actions pwsh wrapper
+          # would otherwise fail the step with that code.
+          exit 0
       - name: The payload is the published one and its executable is signed
         if: inputs.sign
         shell: pwsh
