@@ -149,6 +149,9 @@ jobs:
 
           & $exe check-config --config $config
           if ($LASTEXITCODE -ne 0) { Fail 'check-config failed' }
+          # The packaged example is what users copy; it must validate as shipped.
+          & $exe check-config --config packaging/config/dbgateway.toml
+          if ($LASTEXITCODE -ne 0) { Fail 'the packaged example configuration does not validate' }
 
           Push-Location $dir
           & $exe service install --config dbgateway.toml --name $name 2>$null
