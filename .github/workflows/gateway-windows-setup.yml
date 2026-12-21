@@ -235,6 +235,11 @@ jobs:
           $install = Start-Process -FilePath $setup -PassThru -Wait `
             -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=!service'
           if ($install.ExitCode -ne 0) { throw "silent install failed ($($install.ExitCode))" }
+          # Running the same setup again exercises the upgrade path: the files are
+          # already installed, and Setup has to replace them instead of failing.
+          $again = Start-Process -FilePath $setup -PassThru -Wait `
+            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=!service'
+          if ($again.ExitCode -ne 0) { throw "reinstall over the existing installation failed ($($again.ExitCode))" }
           $installed = Join-Path $env:ProgramFiles 'DBGateway\dbgateway.exe'
           $actual = (Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash
           if ($actual -ne $expected) { throw "the installer did not ship the packaged binary ($actual)" }

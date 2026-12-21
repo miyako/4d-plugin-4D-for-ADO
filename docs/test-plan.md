@@ -57,6 +57,8 @@ when `plugin/DBGateway-test/Resources/integration.json` exists (see
 | §15 Logs | `logging.rs`: `passwords_and_tokens_are_not_logged` | Pass |
 | §7 Plugin marshaling | `tests/plugin-harness` (every command through `PluginMain` with 4D parameter slots; Unicode mode with psqlODBC) | Pass (mock runtime) |
 | §7 Plugin in 4D | `plugin/DBGateway-test` (`test_offline`; `test_integration` only with `Resources/integration.json`) | CI: *Build and Test* workflow, tool4d on macOS and Windows |
+| §18.6 Windows service | `windows-service` job in `gateway.yml`: relative and missing configuration refused, absent service refused by `query`, install, listen, stop, start, install over the existing service (update path), log file written, uninstall | CI: `windows-service` (windows-latest) |
+| §18.6 Installer | `Windows gateway installer`: silent install with `/TASKS=service`, service listening, installed binary identical to the packaged one, silent uninstall, service gone. Without the signer, the same workflow compiles the installer and checks the file layout with the service task off | CI: `Windows gateway installer` (windows-latest) |
 
 ## Pending coverage
 
@@ -64,7 +66,6 @@ when `plugin/DBGateway-test/Resources/integration.json` exists (see
 |---|---|
 | §18.5 backend matrix: SQL Server, Oracle, MySQL/MariaDB, Access, Excel/text via ODBC | Drivers and servers on Windows/macOS CI or lab machines |
 | OLE DB and ADO with other providers (SQL Server MSOLEDBSQL, ACE, Oracle) | Providers and servers on Windows lab machines |
-| §18.6 service start/stop/restart under Windows SCM | Covered by the `windows-service` job in `.github/workflows/gateway.yml` and by the signed-service check in `gateway-windows.yml` |
 | §18.6 launchd restart behaviour on macOS | A macOS runner with `launchctl` privileges |
 | §18.7 platform matrix: Windows x64, macOS arm64 and x86-64 (Rosetta), 4D 21 | CI runners with tool4d |
 | Long-running soak (memory, handle leaks over hours) | Dedicated job |

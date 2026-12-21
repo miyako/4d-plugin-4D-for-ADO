@@ -53,7 +53,12 @@ Upgrade
 -------
 Run uninstall-service.ps1, replace dbgateway.exe in this folder (the
 configuration in %ProgramData%\DBGateway is kept), then run
-install-service.ps1 again.
+install-service.ps1 again. install-service.ps1 keeps an existing
+configuration, so the client token stays valid.
+
+If you installed with the setup program, run the new version's setup over it:
+the setup stops the service, replaces the files and registers the service
+again.
 
 Uninstall
 ---------
