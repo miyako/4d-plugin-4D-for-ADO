@@ -133,6 +133,14 @@ owner binds the two Flexible FIC identities and sets
 `GATEWAY_SIGNING_WORKFLOW_SHA` and `GATEWAY_SETUP_SIGNING_WORKFLOW_SHA` to the
 pinned signer revision; both workflows refuse to sign until then.
 
+Both workflows can be dispatched with `sign = false` to rehearse on a branch
+without the signer. The package run then stops after its build and uploads an
+unsigned `dbgateway.exe`; the installer run takes that newest executable,
+assembles a ZIP whose `PACKAGE.json` carries no signing record, compiles the
+real installer from it and checks the installed file layout with the service
+task off. A rehearsal package is refused by `verify-package` and is never
+published, so it cannot be mistaken for a release.
+
 Upgrading: `service uninstall`, replace `dbgateway.exe`, then `service install`
 with the same configuration file. The configuration and logs in
 `%ProgramData%\DBGateway` are left alone, and a stop waits for in-flight
