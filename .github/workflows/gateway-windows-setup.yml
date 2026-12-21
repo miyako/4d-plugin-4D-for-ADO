@@ -113,10 +113,12 @@ jobs:
       - name: Rehearse with the newest package run and a throwaway certificate
         if: ${{ !inputs.sign }}
         shell: pwsh
+        timeout-minutes: 15
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
+          Write-Host 'rehearsal: fetching the newest unsigned gateway'
           # No release asset exists before the central signer is activated, so a
           # rehearsal takes the unsigned binary from the newest package run and
           # signs it with a certificate that is trusted only on this runner.
@@ -130,12 +132,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'cannot download the unsigned gateway' }
           New-Item -ItemType Directory -Force staging/signed | Out-Null
           Copy-Item -LiteralPath staging/dbgateway.exe -Destination staging/signed/dbgateway.exe
+          Write-Host 'rehearsal: creating a throwaway code-signing certificate'
           $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=DBGateway rehearsal, O=DBGateway rehearsal' `
             -CertStoreLocation Cert:\CurrentUser\My `
             -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3') `
             -KeyUsage DigitalSignature -NotAfter (Get-Date).AddDays(1)
           Export-Certificate -Cert $cert -FilePath staging/rehearsal.cer | Out-Null
-          Import-Certificate -FilePath staging/rehearsal.cer -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
+          # certutil adds to the per-user root store without a confirmation
+          # dialog; Import-Certificate would wait for one and hang the job.
+          certutil -addstore -f -user Root staging/rehearsal.cer | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "cannot trust the rehearsal certificate ($LASTEXITCODE)" }
+          Write-Host 'rehearsal: signing the gateway with it'
           $signature = Set-AuthenticodeSignature -FilePath staging/signed/dbgateway.exe `
             -Certificate $cert -HashAlgorithm SHA256
           if ($signature.Status -ne 'Valid') { throw "the rehearsal signature is $($signature.Status)" }
