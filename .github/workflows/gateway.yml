@@ -136,14 +136,15 @@ jobs:
           $config = Join-Path $dir 'dbgateway.toml'
           $log = Join-Path $dir 'gateway.log'
           $port = 19791
-          @"
-          [server]
-          listen = ["127.0.0.1:$port"]
-
-          [log]
-          level = "debug"
-          file = '$log'
-          "@ | Set-Content -LiteralPath $config -Encoding ascii
+          $lines = @(
+            '[server]'
+            ('listen = ["127.0.0.1:{0}"]' -f $port)
+            ''
+            '[log]'
+            'level = "debug"'
+            ("file = '{0}'" -f $log)
+          )
+          Set-Content -LiteralPath $config -Value $lines -Encoding ascii
           $name = "dbgateway-ci-$env:GITHUB_RUN_ID"
 
           & $exe check-config --config $config
