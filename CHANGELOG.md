@@ -30,3 +30,12 @@
 * Not yet included: the gateway package and installer workflows stay inert
   until the central policy enrolls their callers and their repository
   variables are set.
+
+### Fixed
+
+* `service install` updates a service that already exists (same path, new
+  binary) instead of failing, and the setup program stops a running service
+  before it replaces `dbgateway.exe` and keeps
+  `%ProgramData%\DBGateway\dbgateway.toml` instead of issuing a new token,
+  so upgrading an installation no longer breaks existing clients.
+

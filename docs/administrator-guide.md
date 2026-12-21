@@ -154,6 +154,13 @@ with the same configuration file. The configuration and logs in
 `%ProgramData%\DBGateway` are left alone, and a stop waits for in-flight
 requests, so a restart does not cut a running query.
 
+The setup program upgrades in place: it stops a running service before it
+replaces `dbgateway.exe`, and the service task registers it again afterwards.
+`service install` on a name that already exists updates that service instead of
+failing, and `install-service.ps1` keeps an installed
+`%ProgramData%\DBGateway\dbgateway.toml` rather than printing a new token, so
+clients keep working across an upgrade.
+
 ## 3. Local and remote mode
 
 **Local** (default): `listen = ["127.0.0.1:19790"]`, `auth.mode = "none"`.
