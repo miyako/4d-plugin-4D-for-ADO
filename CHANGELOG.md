@@ -37,6 +37,14 @@
 
 ### Fixed
 
+* The setup executable no longer reports success when it did not register the
+  service. The service script was started from `[Run]`, which ignores the exit
+  code of what it starts, and Windows PowerShell 5.1 rejected the token
+  generation inside it, so 0.1.4 installed cleanly and left no service. The
+  script now seeds the token with a cryptographic generator and an explicit
+  `byte[]`, and the installer runs it from `CurStepChanged` so a failure is
+  reported.
+
 * The Windows package workflow no longer dies printing the signer's subject:
   the console there is not UTF-8, so the Japanese subject of a real signature
   raised `UnicodeEncodeError` after the evidence had already verified, and the

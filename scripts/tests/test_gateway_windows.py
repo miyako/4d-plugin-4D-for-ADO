@@ -487,6 +487,28 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertIsNotNone(match, "the generated configuration does not bound the log")
         self.assertGreater(int(match.group(1)), 0)
 
+    def test_the_token_comes_from_a_cryptographic_generator(self):
+        # Windows PowerShell 5.1 cannot bind an Object[] to ToBase64String, so
+        # the pipeline form of this failed on the machine the installer targets
+        # and the service was never registered. Get-Random was wrong anyway.
+        source = (ROOT / "packaging/windows/install-service.ps1").read_text(encoding="utf-8")
+        code = "\n".join(line for line in source.splitlines()
+                         if not line.strip().startswith("#"))
+        self.assertIn("RandomNumberGenerator", code)
+        self.assertNotIn("Get-Random", code)
+        self.assertIn("[Convert]::ToBase64String($bytes)", code)
+
+    def test_the_installer_checks_the_service_script_exit_code(self):
+        # [Run] ignores that exit code: the setup would report success and leave
+        # the machine without a service, which is what 0.1.4 shipped.
+        script = (ROOT / "packaging/windows/dbgateway.iss").read_text(encoding="utf-8")
+        run_section = script.split("[Run]", 1)[1].split("[UninstallRun]", 1)[0]
+        self.assertNotIn("install-service.ps1", run_section)
+        code_section = script.split("[Code]", 1)[1]
+        self.assertIn("CurStepChanged", code_section)
+        self.assertIn("IsTaskSelected('service')", code_section)
+        self.assertIn("ResultCode <> 0", code_section)
+
     def test_the_generated_file_parses(self):
         try:
             import tomllib

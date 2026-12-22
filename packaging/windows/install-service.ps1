@@ -70,7 +70,14 @@ function Assert-SignedBinary([string]$Path) {
 }
 
 function New-Configuration([string]$Path) {
-    $token = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
+    # A cryptographic generator, and an explicit byte[]: Windows PowerShell 5.1
+    # -- which is what {sys}\WindowsPowerShell runs -- cannot bind an Object[] to
+    # ToBase64String, so the pipeline form failed there and the service was never
+    # installed. Get-Random was the wrong tool for a token in any case.
+    $bytes = New-Object 'byte[]' 32
+    $generator = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $generator.GetBytes($bytes) } finally { $generator.Dispose() }
+    $token = [Convert]::ToBase64String($bytes)
     $hash = $token | & $script:Exe hash-token
     if ($LASTEXITCODE -ne 0) { throw 'cannot hash the generated token' }
     $hash = ($hash | Out-String).Trim()
