@@ -647,7 +647,7 @@ mod platform {
     /// Where a service that could not start leaves its reason: next to its
     /// configuration, because the SCM discards the standard error of a service
     /// process and a customer cannot be asked to read an event log we do not use.
-    fn start_error_file(config: &Path) -> PathBuf {
+    fn start_error_file(config: &std::path::Path) -> PathBuf {
         config.with_file_name("service-error.log")
     }
 
