@@ -325,7 +325,9 @@ mod platform {
         let access = ServiceAccess::QUERY_STATUS
             | ServiceAccess::START
             | ServiceAccess::STOP
-            | ServiceAccess::CHANGE_CONFIG;
+            | ServiceAccess::CHANGE_CONFIG
+            // start_diagnosis reads the configuration back through this handle.
+            | ServiceAccess::QUERY_CONFIG;
         let (service, replaced) = match manager.create_service(&info, access) {
             Ok(service) => (service, false),
             Err(error) => {
@@ -450,23 +452,43 @@ mod platform {
     /// instead of a console. Point at it rather than leaving the operator with
     /// an SCM error code.
     fn start_diagnosis(service: &Service) -> String {
-        let path = service
+        // `executable_path` is the whole binary path name, arguments included,
+        // so the configuration the service was given is recoverable from it.
+        let config_path = service
             .query_config()
             .ok()
-            .and_then(|config| super::config_argument(&config.executable_path.to_string_lossy()))
-            .and_then(|path| crate::config::Config::load(&path).ok())
-            .and_then(|config| config.log.file);
-        let Some(path) = path else {
+            .and_then(|config| super::config_argument(&config.executable_path.to_string_lossy()));
+        let Some(config_path) = config_path else {
             return String::new();
         };
-        let lines = log::tail(std::path::Path::new(&path), 10);
-        if lines.is_empty() {
-            return format!("\n  the service log {} is empty", path);
+        let mut report = String::new();
+        if let Some(path) = crate::config::Config::load(&config_path)
+            .ok()
+            .and_then(|config| config.log.file)
+        {
+            let lines = log::tail(std::path::Path::new(&path), 10);
+            if lines.is_empty() {
+                report.push_str(&format!("\n  the service log {} is empty", path));
+            } else {
+                report.push_str(&format!("\n  last lines of the service log {}:", path));
+                for line in lines {
+                    report.push_str("\n    ");
+                    report.push_str(&line);
+                }
+            }
         }
-        let mut report = format!("\n  last lines of the service log {}:", path);
-        for line in lines {
-            report.push_str("\n    ");
-            report.push_str(&line);
+        if let Ok(notes) = std::fs::read_to_string(start_error_file(&config_path)) {
+            let lines: Vec<&str> = notes.lines().rev().take(10).collect();
+            if !lines.is_empty() {
+                report.push_str(&format!(
+                    "\n  the service last reported, in {}:",
+                    start_error_file(&config_path).display()
+                ));
+                for line in lines.into_iter().rev() {
+                    report.push_str("\n    ");
+                    report.push_str(line);
+                }
+            }
         }
         report
     }
@@ -476,7 +498,11 @@ mod platform {
         let service = manager
             .open_service(
                 OsStr::new(name),
-                ServiceAccess::QUERY_STATUS | ServiceAccess::START | ServiceAccess::STOP,
+                ServiceAccess::QUERY_STATUS
+                    | ServiceAccess::START
+                    | ServiceAccess::STOP
+                    // start_diagnosis reads the configuration back through this handle.
+                    | ServiceAccess::QUERY_CONFIG,
             )
             .map_err(|e| format!("cannot open service '{}': {}", name, e))?;
         let status = service
@@ -613,7 +639,40 @@ mod platform {
     fn service_main(_arguments: Vec<OsString>) {
         if let Err(e) = run_as_service() {
             eprintln!("dbgateway service: {}", e);
+            note_start_failure(&e);
             std::process::exit(1);
+        }
+    }
+
+    /// Where a service that could not start leaves its reason: next to its
+    /// configuration, because the SCM discards the standard error of a service
+    /// process and a customer cannot be asked to read an event log we do not use.
+    fn start_error_file(config: &Path) -> PathBuf {
+        config.with_file_name("service-error.log")
+    }
+
+    /// The configuration the SCM passed to this process, if it passed one.
+    fn service_config_path() -> Option<PathBuf> {
+        std::env::args()
+            .skip_while(|a| a != "run")
+            .skip(1)
+            .collect::<Vec<String>>()
+            .windows(2)
+            .find(|pair| pair[0] == "--config" || pair[0] == "-c")
+            .map(|pair| PathBuf::from(pair[1].clone()))
+    }
+
+    fn note_start_failure(message: &str) {
+        let Some(config) = service_config_path() else {
+            return;
+        };
+        let line = format!("{} {}\n", log::timestamp(), message);
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(start_error_file(&config))
+        {
+            let _ = std::io::Write::write_all(&mut file, line.as_bytes());
         }
     }
 

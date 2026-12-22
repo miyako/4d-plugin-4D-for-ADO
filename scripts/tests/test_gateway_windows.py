@@ -480,6 +480,19 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertIsNotNone(match, "the token hash is missing")
         self.assertEqual(len(match.group(1)), 64)
 
+    def test_the_log_is_written_beside_the_configuration(self):
+        # $Path is the configuration file. Escaping it directly once produced
+        # file = "...\\dbgateway.toml\\dbgateway.log", a directory that cannot
+        # exist, so the service installed and then exited with status 1.
+        script = (ROOT / "packaging/windows/install-service.ps1").read_text(encoding="utf-8")
+        match = re.search(r"^\s*\$escapedDirectory = (.+)$", script, re.MULTILINE)
+        self.assertIsNotNone(match, "install-service.ps1 no longer escapes a directory")
+        self.assertIn("Split-Path -Parent $Path", match.group(1))
+        log_lines = [line for line in self.generated().splitlines() if line.startswith("file =")]
+        self.assertEqual(len(log_lines), 1, "the template no longer sets log.file")
+        self.assertTrue(log_lines[0].endswith("dbgateway.log\""), log_lines[0])
+        self.assertNotIn(".toml", log_lines[0])
+
     def test_the_log_rotates(self):
         # Without this the service fills the disk of a machine nobody watches.
         text = self.generated()

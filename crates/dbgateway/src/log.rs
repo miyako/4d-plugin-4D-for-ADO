@@ -124,10 +124,14 @@ static LOGGER: OnceLock<Logger> = OnceLock::new();
 
 pub fn init(level: Level, file: Option<&str>, max_bytes: u64) -> Result<(), String> {
     let out = match file {
-        Some(f) if !f.is_empty() => Out::File(
-            FileSink::open(Path::new(f), max_bytes)
-                .map_err(|e| format!("cannot open log file {}: {}", f, e))?,
-        ),
+        Some(f) if !f.is_empty() => {
+            let path = Path::new(f);
+            ensure_parent(path);
+            Out::File(
+                FileSink::open(path, max_bytes)
+                    .map_err(|e| format!("cannot open log file {}: {}", f, e))?,
+            )
+        }
         _ => Out::Stderr,
     };
     let _ = LOGGER.set(Logger {
@@ -135,6 +139,16 @@ pub fn init(level: Level, file: Option<&str>, max_bytes: u64) -> Result<(), Stri
         out: Mutex::new(out),
     });
     Ok(())
+}
+
+/// The directory of a log file is the operator's to name; creating it is ours,
+/// and a service that cannot log still has to run.
+fn ensure_parent(path: &Path) {
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+    }
 }
 
 pub fn enabled(level: Level) -> bool {
@@ -379,6 +393,16 @@ mod tests {
         assert_eq!(lines.len(), 2);
         assert!(lines[1].contains("\"n\":1999"), "{}", lines[1]);
         assert!(lines[0].starts_with('{'), "no partial line: {}", lines[0]);
+    }
+
+    #[test]
+    fn a_missing_log_directory_is_created() {
+        let dir = std::env::temp_dir().join("dbgw-log-parent-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("nested").join("dbgateway.log");
+        ensure_parent(&path);
+        assert!(path.parent().unwrap().is_dir());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

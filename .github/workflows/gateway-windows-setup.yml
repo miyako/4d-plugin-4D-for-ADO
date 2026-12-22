@@ -208,8 +208,13 @@ jobs:
           $service = Get-Service -Name dbgateway -ErrorAction SilentlyContinue
           if (-not $service) {
             # The setup runs the script hidden; show why it gave up.
-            $errorLog = Join-Path $env:ProgramData 'DBGateway\install-error.log'
-            if (Test-Path -LiteralPath $errorLog) { Get-Content -LiteralPath $errorLog | Write-Host }
+            foreach ($name in @('install-error.log', 'service-error.log', 'dbgateway.log')) {
+              $log = Join-Path $env:ProgramData "DBGateway\$name"
+              if (Test-Path -LiteralPath $log) {
+                Write-Host "--- $log"
+                Get-Content -LiteralPath $log -Tail 20 | Write-Host
+              }
+            }
             $script = Join-Path $env:ProgramFiles 'DBGateway\install-service.ps1'
             Write-Host "re-running $script with visible output"
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Name dbgateway 2>&1 | Write-Host

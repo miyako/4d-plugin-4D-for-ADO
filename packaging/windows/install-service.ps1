@@ -87,6 +87,13 @@ function Assert-SignedBinary([string]$Path) {
     }
 }
 
+function Resolve-FullPath([string]$Path) {
+    # Resolve-Path answers with \?\C:\... for some locations, and that form ends
+    # up verbatim in the service configuration, where it is noise at best.
+    if (-not (Test-Path -LiteralPath $Path)) { throw "not found: $Path" }
+    return (Get-Item -LiteralPath $Path).FullName
+}
+
 function New-Configuration([string]$Path) {
     # A cryptographic generator, and an explicit byte[]: Windows PowerShell 5.1
     # -- which is what {sys}\WindowsPowerShell runs -- cannot bind an Object[] to
@@ -99,7 +106,11 @@ function New-Configuration([string]$Path) {
     $hash = $token | & $script:Exe hash-token
     if ($LASTEXITCODE -ne 0) { throw 'cannot hash the generated token' }
     $hash = ($hash | Out-String).Trim()
-    $escapedDirectory = $Path.Replace('\', '\\')
+    # $Path is the configuration file; the log goes beside it. Using the file
+    # path here once produced log.file = "...\dbgateway.toml\dbgateway.log",
+    # which no directory holds, so the service installed and then refused to
+    # start -- and the installer, running the script hidden, said nothing.
+    $escapedDirectory = (Split-Path -Parent $Path).Replace('\', '\\')
     @"
 # DBGateway configuration written by install-service.ps1 $(Get-Date -Format o)
 [server]
@@ -129,7 +140,7 @@ Assert-SignedBinary $script:Exe
 if (-not (Test-Path -LiteralPath $DataDirectory -PathType Container)) {
     New-Item -ItemType Directory -Path $DataDirectory | Out-Null
 }
-$DataDirectory = (Resolve-Path -LiteralPath $DataDirectory).Path
+$DataDirectory = Resolve-FullPath $DataDirectory
 
 if (-not $Config) {
     $candidate = Join-Path $PSScriptRoot 'dbgateway.toml'
@@ -146,7 +157,7 @@ if (-not $Config) {
         }
     }
 }
-$Config = (Resolve-Path -LiteralPath $Config).Path
+$Config = Resolve-FullPath $Config
 & $script:Exe check-config --config $Config
 if ($LASTEXITCODE -ne 0) { throw "configuration is not valid: $Config" }
 

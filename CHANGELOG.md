@@ -37,33 +37,27 @@
 
 ### Fixed
 
-* The setup executable no longer reports success when it did not register the
-  service. The service script was started from `[Run]`, which ignores the exit
-  code of what it starts, and Windows PowerShell 5.1 rejected the token
-  generation inside it, so 0.1.4 installed cleanly and left no service. The
-  script now seeds the token with a cryptographic generator and an explicit
-  `byte[]`, and the installer runs it from `CurStepChanged` so a failure is
-  reported. When the script does fail it now records the reason in
-  `%ProgramData%\DBGateway\install-error.log`, because the setup runs it with
-  its output hidden and a silent failure is what made 0.1.4 hard to diagnose.
-
-* The Windows package workflow no longer dies printing the signer's subject:
-  the console there is not UTF-8, so the Japanese subject of a real signature
-  raised `UnicodeEncodeError` after the evidence had already verified, and the
-  run looked like a verification failure.
-
-* `service install` updates a service that already exists (same path, new
-  binary) instead of failing, and the setup program stops a running service
-  before it replaces `dbgateway.exe` and keeps
-  `%ProgramData%\DBGateway\dbgateway.toml` instead of issuing a new token,
-  so upgrading an installation no longer breaks existing clients.
-* `service install` arms SCM recovery, so an unexpected stop is restarted after
-  5 s, 30 s and then every 5 minutes instead of leaving the gateway down until
-  someone notices.
-* The log file rotates at `log.max_bytes` (16 MiB by default) and keeps one
-  previous generation, so an unattended gateway cannot fill the disk; `0` keeps
-  a single unbounded file for an external collector.
-* `service start` prints the last lines of the configured log file when the
-  service does not reach running, and the guide no longer claims the gateway
-  writes to the Windows event log — it does not.
-
+* The installer registered the service and the service exited with status 1: the
+  generated configuration pointed `log.file` at
+  `...\dbgateway.toml\dbgateway.log`, a directory that cannot exist, because
+  the script escaped the configuration file path where it meant its parent. The
+  log now sits beside the configuration, and `dbgateway` creates a missing log
+  directory instead of refusing to start.
+* Diagnosing that took three releases because nothing said why. `service
+  install` and `service start` now read the service configuration back (they
+  were opened without `QUERY_CONFIG`, so the diagnosis they already had never
+  printed), show the last lines of the service log, and show what the service
+  itself recorded in `service-error.log` beside its configuration; the setup
+  script records the reason it gave up in `%ProgramData%\DBGateway\install-error.log`;
+  and the setup workflow prints all three logs when a silent install ends
+  without a service.
+* The installer starts the service script from `CurStepChanged` rather than
+  `[Run]`, which ignores the exit code of what it starts; the setup executable
+  no longer reports success when it did not register the service.
+* The generated token comes from a cryptographic generator into an explicit
+  `byte[]`: the earlier pipeline form cannot bind in Windows PowerShell 5.1, the
+  shell the installer actually runs, and `Get-Random` was the wrong tool for a
+  client token in any case.
+* `verify-windows` printed the signer's Japanese subject on a Windows console
+  under a cp1252 code page and crashed with a `UnicodeEncodeError`; the report
+  tools now reconfigure their streams to UTF-8.
