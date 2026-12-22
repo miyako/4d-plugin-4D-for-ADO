@@ -43,7 +43,9 @@
   generation inside it, so 0.1.4 installed cleanly and left no service. The
   script now seeds the token with a cryptographic generator and an explicit
   `byte[]`, and the installer runs it from `CurStepChanged` so a failure is
-  reported.
+  reported. When the script does fail it now records the reason in
+  `%ProgramData%\DBGateway\install-error.log`, because the setup runs it with
+  its output hidden and a silent failure is what made 0.1.4 hard to diagnose.
 
 * The Windows package workflow no longer dies printing the signer's subject:
   the console there is not UTF-8, so the Japanese subject of a real signature

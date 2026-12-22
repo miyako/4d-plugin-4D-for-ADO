@@ -206,7 +206,15 @@ jobs:
             -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=service'
           if ($install.ExitCode -ne 0) { throw "silent install failed ($($install.ExitCode))" }
           $service = Get-Service -Name dbgateway -ErrorAction SilentlyContinue
-          if (-not $service) { throw 'the installer did not register the service' }
+          if (-not $service) {
+            # The setup runs the script hidden; show why it gave up.
+            $errorLog = Join-Path $env:ProgramData 'DBGateway\install-error.log'
+            if (Test-Path -LiteralPath $errorLog) { Get-Content -LiteralPath $errorLog | Write-Host }
+            $script = Join-Path $env:ProgramFiles 'DBGateway\install-service.ps1'
+            Write-Host "re-running $script with visible output"
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Name dbgateway 2>&1 | Write-Host
+            throw 'the installer did not register the service'
+          }
           python3 -c "import socket; socket.create_connection(('127.0.0.1', 19790), 30).close(); print('gateway listening')"
           if ($LASTEXITCODE -ne 0) { throw 'the installed service is not listening' }
           $installed = Join-Path $env:ProgramFiles 'DBGateway\dbgateway.exe'

@@ -45,6 +45,24 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# The setup runs this script with its output hidden, so a throw would otherwise
+# leave no trace: the installer reported success and the machine had no service
+# until 0.1.5 added the check. Record the reason where a technician can find it.
+trap {
+    $line = "$(Get-Date -Format o) $($_.Exception.GetType().Name): $($_.Exception.Message)"
+    try {
+        $directory = Join-Path $env:ProgramData 'DBGateway'
+        if (-not (Test-Path -LiteralPath $directory)) {
+            New-Item -ItemType Directory -Path $directory | Out-Null
+        }
+        $line | Add-Content -LiteralPath (Join-Path $directory 'install-error.log') -Encoding utf8
+        Write-Host "wrote $line"
+    } catch {
+        # Nothing left to do: the original error still decides the exit code.
+    }
+    break
+}
+
 function Assert-Elevated {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = New-Object Security.Principal.WindowsPrincipal($identity)
