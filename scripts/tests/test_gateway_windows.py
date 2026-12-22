@@ -511,6 +511,22 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertNotIn("Get-Random", code)
         self.assertIn("[Convert]::ToBase64String($bytes)", code)
 
+    def test_the_installer_retries_the_service_script(self):
+        # 0.1.8 showed that a silent install can fail on the very first cmdlet
+        # of a Windows PowerShell 5.1 session and succeed on the next attempt.
+        setup = (ROOT / "packaging/windows/dbgateway.iss").read_text(encoding="utf-8")
+        self.assertIn("for Attempt := 1 to 2 do", setup)
+        self.assertIn("Installed := True", setup)
+
+    def test_the_inherited_module_path_is_dropped_before_errors_are_fatal(self):
+        # PowerShell 7's PSModulePath makes Windows PowerShell 5.1 reject its
+        # first cmdlet; the probe has to run before $ErrorActionPreference
+        # turns that rejection into a failed installation.
+        script = (ROOT / "packaging/windows/install-service.ps1").read_text(encoding="utf-8")
+        self.assertIn("$env:PSModulePath = ''", script)
+        self.assertLess(script.index("$env:PSModulePath = ''"),
+                        script.index("$ErrorActionPreference = 'Stop'"))
+
     def test_the_installer_checks_the_service_script_exit_code(self):
         # [Run] ignores that exit code: the setup would report success and leave
         # the machine without a service, which is what 0.1.4 shipped.

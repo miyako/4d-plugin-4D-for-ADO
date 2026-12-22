@@ -79,6 +79,8 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   Command: String;
   ResultCode: Integer;
+  Attempt: Integer;
+  Installed: Boolean;
 begin
   if (CurStep = ssPostInstall) and IsTaskSelected('service') then
   begin
@@ -87,9 +89,23 @@ begin
     Command := '-NoProfile -ExecutionPolicy Bypass -File "' +
       ExpandConstant('{app}\install-service.ps1') + '" -Name {#ServiceName}';
     WizardForm.StatusLabel.Caption := 'Installing the DBGateway service...';
-    if (not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-                 Command, '', SW_HIDE, ewWaitUntilTerminated, ResultCode))
-       or (ResultCode <> 0) then
+    // Windows PowerShell 5.1 can lose its first cmdlet of a session when the
+    // installing process came from PowerShell 7, whose module path is still in
+    // the environment: it reports its own type data as already present. The
+    // second invocation is clean, so a silent install retries once instead of
+    // failing the way 0.1.8 did.
+    Installed := False;
+    for Attempt := 1 to 2 do
+    begin
+      if Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+              Command, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)
+         and (ResultCode = 0) then
+      begin
+        Installed := True;
+        Break;
+      end;
+    end;
+    if not Installed then
       SuppressibleMsgBox('The DBGateway service was not installed (exit code ' +
         IntToStr(ResultCode) + '). Run install-service.ps1 from ' +
         ExpandConstant('{app}') + ' in an elevated PowerShell prompt to see why.',

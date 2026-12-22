@@ -42,6 +42,17 @@ param(
     [switch]$NoStart
 )
 
+# Windows PowerShell 5.1 resolves its type data through PSModulePath, and the
+# process that starts this script may have inherited PowerShell 7's: 5.1 then
+# refuses the first cmdlet it runs ("members already present"). This script
+# needs no module at all, so drop the inherited path and give 5.1 one harmless
+# cmdlet to settle on before errors become exceptions.
+if ($env:PSModulePath -and $PSVersionTable.PSVersion.Major -lt 6) {
+    $env:PSModulePath = ''
+    $Error.Clear()
+    Get-Date -ErrorAction SilentlyContinue | Out-Null
+}
+
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 

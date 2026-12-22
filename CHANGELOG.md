@@ -37,6 +37,12 @@
 
 ### Fixed
 
+* The silent install could still die on the very first cmdlet of a Windows
+  PowerShell 5.1 session, which reports its own type data as already present
+  when PowerShell 7's module path is inherited from whatever started the setup.
+  The script now drops that path and gives 5.1 one harmless cmdlet before errors
+  become fatal, and the installer retries the script once -- the same second
+  attempt that succeeded by hand on the runner.
 * The installer registered the service and the service exited with status 1: the
   generated configuration pointed `log.file` at
   `...\dbgateway.toml\dbgateway.log`, a directory that cannot exist, because
